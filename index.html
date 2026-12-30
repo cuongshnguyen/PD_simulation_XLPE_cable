@@ -3,12 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>XLPE Cable Partial Discharge & TDR Diagnostic Simulator</title>
+<title>XLPE Cable Network &amp; Partial Discharge Localization Suite</title>
 <style>
   :root {
     --bg: #0f172a;
     --panel: #1e293b;
-    --panel-alt: #0b1120;
     --border: #334155;
     --text: #f1f5f9;
     --muted: #94a3b8;
@@ -18,274 +17,385 @@
     --red: #ef4444;
     --purple: #a855f7;
   }
-  * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-  body { margin: 0; background: var(--bg); color: var(--text); font-size: 13px; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    padding: 16px;
+  }
   header {
-    background: var(--panel-alt); border-bottom: 1px solid var(--border);
-    padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 20px;
+    margin-bottom: 16px;
+    gap: 12px;
   }
-  header h1 { margin: 0; font-size: 17px; font-weight: 700; color: var(--accent); }
-  header .sub { color: var(--muted); font-size: 12px; }
-  header .author-info { color: #cbd5e1; font-size: 11.5px; margin-top: 3px; }
-  header .author-info a { color: var(--accent); text-decoration: none; }
-  header .author-info a:hover { text-decoration: underline; }
-  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  header h1 { font-size: 1.25rem; color: var(--accent); }
+  header p { font-size: 0.85rem; color: var(--muted); }
+  header .author-note { font-size: 0.8rem; color: #cbd5e1; margin-top: 3px; }
+  header .author-note a, footer a { color: var(--accent); text-decoration: none; }
+  header .author-note a:hover, footer a:hover { text-decoration: underline; }
+  .presets { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   button {
-    background: #2563eb; color: #fff; border: none; border-radius: 6px; padding: 6px 12px;
-    font-size: 12px; font-weight: 600; cursor: pointer; transition: 0.15s;
+    background: #0284c7;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 7px 12px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
   }
-  button:hover { filter: brightness(1.1); }
-  button.secondary { background: #334155; color: var(--text); }
-  button.preset { background: #0f766e; }
+  button:hover { background: #0369a1; }
+  button.secondary { background: #334155; }
+  button.secondary:hover { background: #475569; }
   button.danger { background: #dc2626; }
-  button.active { outline: 2px solid var(--accent); }
-  .layout { display: grid; grid-template-columns: 340px 1fr; gap: 12px; padding: 12px; }
-  @media (max-width: 1050px) { .layout { grid-template-columns: 1fr; } }
-  .sidebar { display: flex; flex-direction: column; gap: 10px; max-height: calc(100vh - 90px); overflow-y: auto; padding-right: 4px; }
+  button.danger:hover { background: #b91c1c; }
+  button.active { background: var(--green); color: #052e16; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 16px;
+  }
+  @media (max-width: 980px) {
+    .grid { grid-template-columns: 1fr; }
+  }
   .card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 11px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 16px;
   }
   .card h2 {
-    margin: 0 0 8px 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px;
-    color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 5px;
+    font-size: 0.98rem;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
   }
-  .ctrl { margin-bottom: 8px; }
-  .ctrl label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
-  .ctrl label span.val { color: var(--text); font-weight: 600; }
+  .legend-inline {
+    display: flex;
+    gap: 12px;
+    font-size: 0.76rem;
+    font-weight: normal;
+    color: var(--muted);
+  }
+  .control-group { margin-bottom: 11px; }
+  .control-group label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .control-group label span { color: var(--text); font-weight: 600; }
   input[type="range"] { width: 100%; accent-color: var(--accent); }
   select, input[type="number"] {
-    width: 100%; background: var(--panel-alt); color: var(--text); border: 1px solid var(--border);
-    border-radius: 5px; padding: 5px 8px; font-size: 12px;
+    width: 100%;
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 0.85rem;
   }
   .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-  .chk { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 6px; cursor: pointer; }
-  .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  @media (max-width: 1280px) { .main-grid { grid-template-columns: 1fr; } }
-  canvas { width: 100%; height: 215px; background: var(--panel-alt); border-radius: 6px; border: 1px solid var(--border); display: block; }
-  .kpi-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 12px; }
-  .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; }
-  .kpi .k-title { font-size: 11px; color: var(--muted); text-transform: uppercase; }
-  .kpi .k-val { font-size: 17px; font-weight: 700; margin-top: 2px; }
-  .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; }
-  .b-green { background: rgba(34,197,94,0.2); color: #4ade80; border: 1px solid #22c55e; }
-  .b-amber { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid #f59e0b; }
-  .b-red { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid #ef4444; }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
-  th, td { border: 1px solid var(--border); padding: 5px 7px; text-align: left; }
-  th { background: var(--panel-alt); color: var(--accent); }
-  .joint-item { display: grid; grid-template-columns: 1fr 1fr auto; gap: 5px; align-items: center; margin-bottom: 5px; }
-  .note { font-size: 11px; color: var(--muted); line-height: 1.4; }
-  footer {
-    background: var(--panel-alt); border-top: 1px solid var(--border);
-    padding: 10px 20px; text-align: center; color: var(--muted); font-size: 12px; margin-top: 8px;
+  .item-box {
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px;
+    margin-bottom: 8px;
   }
-  footer a { color: var(--accent); text-decoration: none; }
-  footer a:hover { text-decoration: underline; }
+  .item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.82rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+  }
+  canvas {
+    width: 100%;
+    background: #090d16;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: block;
+  }
+  #topoCanvas { height: 90px; }
+  #abcCanvas { height: 195px; }
+  #tdrCanvas { height: 210px; }
+  #prpdCanvas, #tfCanvas { height: 230px; }
+  #tfCanvas { cursor: pointer; }
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 1200px) {
+    .charts-grid { grid-template-columns: 1fr; }
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    margin-top: 6px;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  th { color: var(--muted); font-weight: 600; }
+  .badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .b-green { background: rgba(34,197,94,0.18); color: var(--green); }
+  .b-amber { background: rgba(245,158,11,0.18); color: var(--amber); }
+  .b-red { background: rgba(239,68,68,0.18); color: var(--red); }
+  .b-blue { background: rgba(56,189,248,0.18); color: var(--accent); }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 720px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+  }
+  .metric-card {
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .metric-card .lbl { font-size: 0.75rem; color: var(--muted); }
+  .metric-card .val { font-size: 1.05rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  footer {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 20px;
+    text-align: center;
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin-top: 4px;
+  }
 </style>
 </head>
 <body>
 
 <header>
   <div>
-    <h1>XLPE Cable Partial Discharge &amp; TDR Localization Suite</h1>
-    <div class="sub">ABC Void Equivalent Model &bull; IEC 60270 Detection &bull; PRPD &bull; Time-Frequency Separation &bull; Multi-Joint TDR</div>
-    <div class="author-info">Please contact Mr. Si Huy Cuong Nguyen at <a href="mailto:nguyensihuycuong@gmail.com">nguyensihuycuong@gmail.com</a> for more information.</div>
+    <h1>XLPE Cable Network &amp; Partial Discharge Localization Suite</h1>
+    <p>Standalone IEC 60270 + ABC Void Model + TDR + Time-Frequency + PRPD Diagnostic Simulator</p>
+    <div class="author-note">Please contact Mr. Si Huy Cuong Nguyen at <a href="mailto:nguyensihuycuong@gmail.com">nguyensihuycuong@gmail.com</a> for more information.</div>
   </div>
-  <div class="toolbar">
-    <button class="preset" onclick="applyVoltagePreset(22)">22 kV XLPE</button>
-    <button class="preset" onclick="applyVoltagePreset(35)">35 kV XLPE</button>
-    <button class="preset" onclick="applyVoltagePreset(110)">110 kV XLPE</button>
-    <button id="btnRun" onclick="toggleRun()">Pause</button>
-    <button class="secondary" onclick="clearPRPD()">Clear PRPD</button>
-    <button onclick="exportReport()">Export Report (.txt)</button>
+  <div class="presets">
+    <button onclick="applyPreset(22)">22 kV XLPE</button>
+    <button onclick="applyPreset(35)">35 kV XLPE</button>
+    <button onclick="applyPreset(110)">110 kV XLPE</button>
+    <button id="playBtn" onclick="togglePlay()">&#9654; Play (10 Cycles)</button>
+    <button class="secondary" onclick="toggleCalibrator()" id="calBtn">Calibrator: OFF</button>
+    <button class="secondary" onclick="exportReport()">Export Report</button>
   </div>
 </header>
 
-<div class="layout">
-  <!-- SIDEBAR CONTROLS -->
-  <div class="sidebar">
-
-    <!-- 1. HV EXCITATION & CALIBRATOR -->
+<div class="grid">
+  <!-- LEFT CONTROLS -->
+  <div>
     <div class="card">
-      <h2>1. HV Source &amp; IEC 60270 Calibrator</h2>
-      <div class="ctrl">
-        <label>HV Excitation Mode</label>
-        <select id="hvMode" onchange="onParamChange()">
-          <option value="ac50">50 Hz Power Frequency AC</option>
-          <option value="vlf_sin">0.1 Hz VLF Sinusoidal</option>
-          <option value="vlf_cos">0.1 Hz VLF Cosine-Rectangular</option>
-          <option value="dac">Damped AC (DAC 20–500 Hz)</option>
-        </select>
+      <h2>1. Cable Network &amp; HV Excitation</h2>
+      <div class="row-2">
+        <div class="control-group">
+          <label>HV Excitation Mode</label>
+          <select id="hvMode" onchange="updateAll()">
+            <option value="ac50">50 Hz Power Frequency AC</option>
+            <option value="vlf_sin">0.1 Hz VLF Sinusoidal</option>
+            <option value="vlf_cos">0.1 Hz VLF Cosine-Rectangular</option>
+            <option value="dac">Damped AC (DAC 20-500 Hz)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Target Cycle Count</label>
+          <select id="targetCycles" onchange="onTargetCyclesChange()">
+            <option value="10" selected>10 Cycles</option>
+            <option value="20">20 Cycles</option>
+            <option value="50">50 Cycles</option>
+            <option value="100">100 Cycles</option>
+          </select>
+        </div>
       </div>
-      <div class="ctrl">
-        <label>Applied Test Voltage (Peak) <span class="val" id="lblVpeak">18.0 kV</span></label>
-        <input type="range" id="vPeak" min="2" max="60" step="0.5" value="18" oninput="onParamChange()">
+      <div class="control-group">
+        <label>Applied Test Voltage (RMS / Peak): <span id="vAppVal">18.0 kV</span></label>
+        <input type="range" id="vApp" min="2" max="60" step="0.5" value="18" oninput="updateAll()">
       </div>
       <div class="row-2">
-        <div class="ctrl">
-          <label>Inception V<sub>inc</sub> <span class="val" id="lblVinc">2.2 kV</span></label>
-          <input type="range" id="vInc" min="0.8" max="6.0" step="0.1" value="2.2" oninput="onParamChange()">
+        <div class="control-group">
+          <label>Inception V_inc: <span id="vIncVal">2.2 kV</span></label>
+          <input type="range" id="vInc" min="0.5" max="5.0" step="0.1" value="2.2" oninput="onThresholdChange()">
         </div>
-        <div class="ctrl">
-          <label>Extinction V<sub>ext</sub> <span class="val" id="lblVext">0.20 kV</span></label>
-          <input type="range" id="vExt" min="0.05" max="1.5" step="0.05" value="0.2" oninput="onParamChange()">
+        <div class="control-group">
+          <label>Extinction V_ext: <span id="vExtVal">0.20 kV</span></label>
+          <input type="range" id="vExt" min="0.05" max="2.5" step="0.05" value="0.20" oninput="onThresholdChange()">
         </div>
       </div>
-      <label class="chk"><input type="checkbox" id="calMode" onchange="onParamChange()"> IEC 60270 Pulse Calibrator Mode (HV Off)</label>
-      <div id="calBox" style="display:none; margin-top:4px;">
-        <div class="row-2">
-          <select id="calCharge" onchange="onParamChange()">
-            <option value="10">10 pC Reference</option>
-            <option value="50" selected>50 pC Reference</option>
-            <option value="100">100 pC Reference</option>
-            <option value="500">500 pC Reference</option>
+      <div class="control-group">
+        <label>Total XLPE Cable Length (L): <span id="lenVal">1200 m</span></label>
+        <input type="range" id="cableLen" min="50" max="5000" step="10" value="1200" oninput="syncPositions(); updateAll()">
+      </div>
+      <div class="control-group">
+        <label>Wave Propagation Velocity (v): <span id="velVal">172.0 m/&mu;s</span></label>
+        <input type="range" id="vel" min="150" max="200" step="0.5" value="172" oninput="updateAll()">
+      </div>
+      <div class="row-2">
+        <div class="control-group">
+          <label>Noise Level: <span id="noiseVal">15%</span></label>
+          <input type="range" id="noiseLvl" min="0" max="80" step="5" value="15" oninput="updateAll()">
+        </div>
+        <div class="control-group">
+          <label>Denoising Filter</label>
+          <select id="denoise" onchange="updateAll()">
+            <option value="on">Wavelet / Bandpass ON</option>
+            <option value="off">Raw Signal (OFF)</option>
           </select>
-          <div class="note" id="calFactorTxt">Scale: 1.00 pC/mV</div>
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="control-group">
+          <label>Progressive Aging</label>
+          <select id="agingMode" onchange="updateAll()">
+            <option value="off">Disabled (Static)</option>
+            <option value="on">Enabled (Erosion)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Calibrator Pulse</label>
+          <select id="calCharge" onchange="updateAll()">
+            <option value="50">50 pC Standard</option>
+            <option value="100" selected>100 pC Standard</option>
+            <option value="500">500 pC Standard</option>
+          </select>
         </div>
       </div>
     </div>
 
-    <!-- 2. DEFECT SOURCE & AGING -->
     <div class="card">
-      <h2>2. PD Defect Source &amp; Aging</h2>
-      <div class="ctrl">
-        <label>PD Defect Source Mode</label>
-        <select id="defectMode" onchange="onDefectModeChange()">
-          <option value="void">Internal Void (Cavity)</option>
-          <option value="corona">Termination Corona</option>
-          <option value="tracking">Surface Tracking</option>
-          <option value="multi">Multi-Source Simultaneous PD</option>
-        </select>
-      </div>
-      <div id="singlePosCtrl" class="ctrl">
-        <label>Defect Location along Cable <span class="val" id="lblSinglePos">420 m</span></label>
-        <input type="range" id="singlePos" min="0" max="1200" step="5" value="420" oninput="onParamChange()">
-      </div>
-      <div id="multiPosCtrl" style="display:none;">
-        <div class="ctrl">
-          <label><input type="checkbox" id="mVoidOn" checked onchange="onParamChange()"> Internal Void Pos <span class="val" id="lblMVoid">420 m</span></label>
-          <input type="range" id="mVoidPos" min="0" max="1200" step="5" value="420" oninput="onParamChange()">
-        </div>
-        <div class="ctrl">
-          <label><input type="checkbox" id="mCoronaOn" checked onchange="onParamChange()"> Termination Corona Pos <span class="val" id="lblMCorona">0 m</span></label>
-          <input type="range" id="mCoronaPos" min="0" max="1200" step="5" value="0" oninput="onParamChange()">
-        </div>
-        <div class="ctrl">
-          <label><input type="checkbox" id="mTrackOn" onchange="onParamChange()"> Surface Tracking Pos <span class="val" id="lblMTrack">850 m</span></label>
-          <input type="range" id="mTrackPos" min="0" max="1200" step="5" value="850" oninput="onParamChange()">
-        </div>
-      </div>
-      <label class="chk"><input type="checkbox" id="agingMode" onchange="onParamChange()"> Optional: Progressive Void Aging Mode</label>
-      <div id="agingCtrl" style="display:none;" class="ctrl">
-        <label>Aging Progress <span class="val" id="lblAging">0%</span></label>
-        <input type="range" id="agingPct" min="0" max="100" step="1" value="0" oninput="onParamChange()">
-      </div>
-    </div>
-
-    <!-- 3. CABLE NETWORK & JOINTS -->
-    <div class="card">
-      <h2>3. XLPE Cable Network &amp; Splices</h2>
-      <div class="ctrl">
-        <label>Total Cable Length (L) <span class="val" id="lblLen">1200 m</span></label>
-        <input type="range" id="cableLen" min="10" max="5000" step="10" value="1200" oninput="onLengthChange()">
-      </div>
-      <div class="ctrl">
-        <label>Propagation Velocity (v) <span class="val" id="lblVel">172 m/&mu;s</span></label>
-        <input type="range" id="propVel" min="150" max="200" step="1" value="172" oninput="onParamChange()">
-      </div>
-      <div style="display:flex; justify-content:space-between; align-items:center; margin:6px 0;">
-        <span style="font-weight:600; color:var(--text);">Intermediate Joints / Splices</span>
-        <button class="secondary" style="padding:3px 8px;" onclick="addJoint()">+ Add Joint</button>
-      </div>
+      <h2>
+        <span>2. Intermediate Cable Joints / Splices</span>
+        <button onclick="addJoint()">+ Add Joint</button>
+      </h2>
       <div id="jointsList"></div>
-      <div class="note">Reflection coeff &Gamma; = (Z<sub>joint</sub> - Z<sub>0</sub>)/(Z<sub>joint</sub> + Z<sub>0</sub>). Positive &Gamma; = inductive/high-Z sleeve; Negative &Gamma; = capacitive/moisture joint.</div>
     </div>
 
-    <!-- 4. DENOISING & PHASE GATING -->
     <div class="card">
-      <h2>4. Signal Denoising &amp; Phase Gating</h2>
-      <div class="ctrl">
-        <label>Field Background Noise <span class="val" id="lblNoise">12 pC</span></label>
-        <input type="range" id="noiseLvl" min="0" max="60" step="1" value="12" oninput="onParamChange()">
-      </div>
-      <label class="chk"><input type="checkbox" id="denoiseOn" checked onchange="onParamChange()"> Wavelet / Bandpass Denoising Filter</label>
-      <label class="chk"><input type="checkbox" id="gateOn" onchange="onParamChange()"> Enable PRPD Phase-Gating Window</label>
-      <div id="gateCtrl" style="display:none;" class="row-2">
-        <div class="ctrl">
-          <label>Gate Start <span class="val" id="lblGateA">165&deg;</span></label>
-          <input type="range" id="gateA" min="0" max="350" step="5" value="165" oninput="onParamChange()">
-        </div>
-        <div class="ctrl">
-          <label>Gate End <span class="val" id="lblGateB">195&deg;</span></label>
-          <input type="range" id="gateB" min="10" max="360" step="5" value="195" oninput="onParamChange()">
-        </div>
-      </div>
+      <h2>
+        <span>3. Multi-Source PD Defects</span>
+        <button onclick="addDefect()">+ Add Defect</button>
+      </h2>
+      <div id="defectsList"></div>
     </div>
-
   </div>
 
-  <!-- MAIN VISUALIZATION AREA -->
+  <!-- RIGHT VISUALIZATIONS -->
   <div>
-    <!-- KPI SUMMARY BAR -->
-    <div class="kpi-bar">
-      <div class="kpi">
-        <div class="k-title">Apparent Charge Q<sub>IEC</sub></div>
-        <div class="k-val" id="kpiQ">0.0 pC</div>
+    <div class="metrics">
+      <div class="metric-card">
+        <div class="lbl">Max Apparent Charge (Q_IEC)</div>
+        <div class="val" id="mCharge">-- pC</div>
       </div>
-      <div class="kpi">
-        <div class="k-title">TDR Est. Fault Distance</div>
-        <div class="k-val" id="kpiDist">420.0 m</div>
+      <div class="metric-card">
+        <div class="lbl">Scale Factor / Attenuation</div>
+        <div class="val" id="mScale">1.00 pC/mV</div>
       </div>
-      <div class="kpi">
-        <div class="k-title">Automated Classification</div>
-        <div class="k-val" id="kpiClass" style="font-size:14px;">Internal Void (96%)</div>
+      <div class="metric-card">
+        <div class="lbl">Active TF Cluster Filter</div>
+        <div class="val" id="mFilter">All Sources</div>
       </div>
-      <div class="kpi">
-        <div class="k-title">IEEE 400.3 Condition</div>
-        <div class="k-val" id="kpiGrade"><span class="badge b-green">NORMAL</span></div>
-      </div>
-      <div class="kpi">
-        <div class="k-title">ABC Model / Scale</div>
-        <div class="k-val" id="kpiABC" style="font-size:12px;">C<sub>b</sub>=3.2fF | C<sub>c</sub>=14fF</div>
+      <div class="metric-card">
+        <div class="lbl">IEEE 400.3 Condition</div>
+        <div class="val" id="mGrade">--</div>
       </div>
     </div>
 
-    <!-- 4 PLOTS -->
-    <div class="main-grid">
-      <div class="card">
-        <h2>Applied HV &amp; ABC Cavity Sawtooth Voltage</h2>
-        <canvas id="cvWave" width="540" height="215"></canvas>
-      </div>
-      <div class="card">
-        <h2>Phase-Resolved Partial Discharge (PRPD q–&phi;–n)</h2>
-        <canvas id="cvPRPD" width="540" height="215"></canvas>
-      </div>
-      <div class="card">
-        <h2>Time-Domain Reflectometry (TDR) &amp; Splice Reflections</h2>
-        <canvas id="cvTDR" width="540" height="215"></canvas>
-      </div>
-      <div class="card">
-        <h2>Time-Frequency (T–W) Separation Map <span style="float:right; font-weight:400; font-size:11px; color:var(--muted);">Click cluster to filter PRPD</span></h2>
-        <canvas id="cvTF" width="540" height="215"></canvas>
+    <div class="card">
+      <h2>
+        <span>Applied HV &amp; ABC Cavity Sawtooth Voltage</span>
+        <div class="legend-inline">
+          <span style="color:#38bdf8">&#9473; Applied HV (kV)</span>
+          <span style="color:#f59e0b">&#9473; Cavity V_Cc (kV)</span>
+          <span style="color:#ef4444">&#9476; ±V_inc</span>
+          <span style="color:#22c55e">&#9476; ±V_ext</span>
+        </div>
+      </h2>
+      <div class="canvas-wrap">
+        <canvas id="abcCanvas" width="900" height="195"></canvas>
       </div>
     </div>
 
-    <!-- AUTOMATED TDR & JOINT MAPPING TABLE -->
-    <div class="card" style="margin-top:12px;">
-      <h2>Automated Cable Network, Joint &amp; Multi-Source TDR Localization Table</h2>
+    <div class="card">
+      <h2>Cable Topology &amp; TDR Reflectometry Trace (Direct + Joint + Far-End Reflections)</h2>
+      <div class="canvas-wrap" style="margin-bottom:10px;">
+        <canvas id="topoCanvas" width="900" height="90"></canvas>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="tdrCanvas" width="900" height="210"></canvas>
+      </div>
+    </div>
+
+    <div class="charts-grid">
+      <div class="card">
+        <h2>Phase-Resolved Partial Discharge (PRPD: q - &phi; - n)</h2>
+        <div class="canvas-wrap">
+          <canvas id="prpdCanvas" width="440" height="230"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Time-Frequency (T-W) Source Separation Map (Click Cluster to Filter)</h2>
+        <div class="canvas-wrap">
+          <canvas id="tfCanvas" width="440" height="230"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Automated Multi-Source TDR &amp; Splice Localization Table</h2>
       <table>
         <thead>
           <tr>
-            <th>Feature / Source</th>
+            <th>Marker / Source</th>
+            <th>Type</th>
             <th>True Pos (m)</th>
             <th>TDR &Delta;t (&mu;s)</th>
-            <th>Calc Distance (m)</th>
-            <th>Peak Q<sub>IEC</sub> / &Gamma;</th>
-            <th>TF Cluster (T / W)</th>
+            <th>Calculated Pos (m)</th>
+            <th>Apparent Q / &Gamma;</th>
+            <th>Status</th>
           </tr>
         </thead>
-        <tbody id="tdrTableBody"></tbody>
+        <tbody id="locTableBody"></tbody>
       </table>
     </div>
   </div>
@@ -296,606 +406,836 @@
 </footer>
 
 <script>
-const state = {
-  running: true,
-  cableClass: '22 kV',
-  Ca_per_m: 250e-12,
-  Cb: 0.0032e-12,
-  Cc: 0.014e-12,
-  Ck: 1000e-12,
-  calScale: 1.0,
-  phase: 0,
-  prpdPoints: [],
-  tfFilter: 'ALL',
-  joints: [
-    { pos: 350, gamma: 0.14 },
-    { pos: 780, gamma: -0.18 }
-  ]
-};
+  // Strictly locked physical full-scale constants (never rescaled dynamically)
+  const FIXED_TDR_WINDOW_US = 66.7;  // 0 .. 66.7 us
+  const FIXED_PRPD_RANGE_PC = 450;   // -450 .. +450 pC
+  const FIXED_TF_MAX_T_NS = 200;     // 0 .. 200 ns
+  const FIXED_TF_MAX_W_MHZ = 45;     // 0 .. 45 MHz
+  const FIXED_CABLE_REF_M = 5000;    // 5000 m reference span
+  const FIXED_ABC_HV_MAX_KV = 85;    // Fixed +/- 85 kV scale (covers 60 kV RMS = 84.85 kV peak)
+  const FIXED_ABC_VC_MAX_KV = 6.0;   // Fixed +/- 6.0 kV cavity voltage scale
 
-function renderJointsUI() {
-  const L = +document.getElementById('cableLen').value;
-  const box = document.getElementById('jointsList');
-  box.innerHTML = '';
-  state.joints.forEach((j, idx) => {
-    if (j.pos > L) j.pos = Math.max(10, L - 10);
-    const div = document.createElement('div');
-    div.className = 'joint-item';
-    div.innerHTML = `
-      <div>
-        <span style="font-size:10px;color:var(--muted);">Joint #${idx+1} Pos (m)</span>
-        <input type="number" min="5" max="${L-5}" step="5" value="${j.pos}" onchange="updateJoint(${idx}, 'pos', this.value)">
-      </div>
-      <div>
-        <span style="font-size:10px;color:var(--muted);">Mismatch &Gamma; (-0.5..0.5)</span>
-        <input type="number" min="-0.5" max="0.5" step="0.02" value="${j.gamma}" onchange="updateJoint(${idx}, 'gamma', this.value)">
-      </div>
-      <button class="danger" style="padding:4px 7px; margin-top:12px;" onclick="removeJoint(${idx})">&times;</button>
-    `;
-    box.appendChild(div);
-  });
-}
+  let state = {
+    isPlaying: false,
+    simTick: 0,
+    cycleCount: 0,
+    maxCycles: 10,
+    kvClass: 22,
+    u0: 12.7,
+    vIncBase: 2.2,
+    vExtBase: 0.20,
+    cbRatio: 0.228,
+    calibratorOn: false,
+    agingFactor: 1.0,
+    selectedCluster: null,
+    joints: [
+      { id: 1, name: "Joint J1", pos: 400, gamma: 0.18 },
+      { id: 2, name: "Joint J2", pos: 820, gamma: -0.15 }
+    ],
+    defects: [
+      { id: 1, type: "Internal Void", pos: 560, qBase: 85, color: "#38bdf8" },
+      { id: 2, type: "Termination Corona", pos: 20, qBase: 140, color: "#f59e0b" }
+    ]
+  };
 
-function addJoint() {
-  const L = +document.getElementById('cableLen').value;
-  state.joints.push({ pos: Math.round(L * 0.5), gamma: 0.12 });
-  renderJointsUI();
-  onParamChange();
-}
+  let tfClusters = [];
+  let animTimer = null;
 
-function removeJoint(idx) {
-  state.joints.splice(idx, 1);
-  renderJointsUI();
-  onParamChange();
-}
-
-function updateJoint(idx, key, val) {
-  state.joints[idx][key] = parseFloat(val) || 0;
-  onParamChange();
-}
-
-function applyVoltagePreset(kv) {
-  state.cableClass = kv + ' kV';
-  if (kv === 22) {
-    document.getElementById('vPeak').value = 18;
-    document.getElementById('vInc').value = 2.2;
-    document.getElementById('vExt').value = 0.20;
-    state.Ca_per_m = 250e-12; state.Cb = 0.0032e-12; state.Cc = 0.014e-12;
-  } else if (kv === 35) {
-    document.getElementById('vPeak').value = 28.5;
-    document.getElementById('vInc').value = 2.4;
-    document.getElementById('vExt').value = 0.25;
-    state.Ca_per_m = 210e-12; state.Cb = 0.0020e-12; state.Cc = 0.014e-12;
-  } else if (kv === 110) {
-    document.getElementById('vPeak').value = 55;
-    document.getElementById('vInc').value = 2.6;
-    document.getElementById('vExt').value = 0.30;
-    state.Ca_per_m = 180e-12; state.Cb = 0.0011e-12; state.Cc = 0.014e-12;
-  }
-  clearPRPD();
-  onParamChange();
-}
-
-function onLengthChange() {
-  const L = +document.getElementById('cableLen').value;
-  ['singlePos', 'mVoidPos', 'mCoronaPos', 'mTrackPos'].forEach(id => {
-    const el = document.getElementById(id);
-    el.max = L;
-    if (+el.value > L) el.value = L;
-  });
-  renderJointsUI();
-  onParamChange();
-}
-
-function onDefectModeChange() {
-  const mode = document.getElementById('defectMode').value;
-  document.getElementById('singlePosCtrl').style.display = mode === 'multi' ? 'none' : 'block';
-  document.getElementById('multiPosCtrl').style.display = mode === 'multi' ? 'block' : 'none';
-  state.tfFilter = 'ALL';
-  clearPRPD();
-  onParamChange();
-}
-
-function onParamChange() {
-  const vPeak = +document.getElementById('vPeak').value;
-  const vInc = +document.getElementById('vInc').value;
-  const vExt = +document.getElementById('vExt').value;
-  const L = +document.getElementById('cableLen').value;
-  const vel = +document.getElementById('propVel').value;
-  const noise = +document.getElementById('noiseLvl').value;
-  const calMode = document.getElementById('calMode').checked;
-  const agingMode = document.getElementById('agingMode').checked;
-  const gateOn = document.getElementById('gateOn').checked;
-
-  document.getElementById('lblVpeak').textContent = vPeak.toFixed(1) + ' kV';
-  document.getElementById('lblVinc').textContent = vInc.toFixed(1) + ' kV';
-  document.getElementById('lblVext').textContent = vExt.toFixed(2) + ' kV';
-  document.getElementById('lblLen').textContent = L + ' m';
-  document.getElementById('lblVel').innerHTML = vel + ' m/&mu;s';
-  document.getElementById('lblNoise').textContent = noise + ' pC';
-  document.getElementById('lblSinglePos').textContent = document.getElementById('singlePos').value + ' m';
-  document.getElementById('lblMVoid').textContent = document.getElementById('mVoidPos').value + ' m';
-  document.getElementById('lblMCorona').textContent = document.getElementById('mCoronaPos').value + ' m';
-  document.getElementById('lblMTrack').textContent = document.getElementById('mTrackPos').value + ' m';
-  document.getElementById('lblAging').textContent = document.getElementById('agingPct').value + '%';
-  document.getElementById('lblGateA').textContent = document.getElementById('gateA').value + '°';
-  document.getElementById('lblGateB').textContent = document.getElementById('gateB').value + '°';
-
-  document.getElementById('calBox').style.display = calMode ? 'block' : 'none';
-  document.getElementById('agingCtrl').style.display = agingMode ? 'block' : 'none';
-  document.getElementById('gateCtrl').style.display = gateOn ? 'grid' : 'none';
-
-  const Ca_total = state.Ca_per_m * Math.min(L, 100);
-  const atten = Math.exp(-0.00045 * L);
-  state.calScale = ((Ca_total + state.Ck) / state.Ck) / atten;
-  document.getElementById('calFactorTxt').textContent = `Scale: ${state.calScale.toFixed(2)} pC/mV`;
-  document.getElementById('kpiABC').innerHTML = `C<sub>b</sub>=${(state.Cb*1e15).toFixed(1)}fF | C<sub>c</sub>=${(state.Cc*1e15).toFixed(1)}fF`;
-
-  updateDiagnosticsTable();
-}
-
-function getActiveSources() {
-  const mode = document.getElementById('defectMode').value;
-  const L = +document.getElementById('cableLen').value;
-  if (mode !== 'multi') {
-    return [{ type: mode, pos: Math.min(L, +document.getElementById('singlePos').value) }];
-  }
-  const list = [];
-  if (document.getElementById('mVoidOn').checked) list.push({ type: 'void', pos: Math.min(L, +document.getElementById('mVoidPos').value) });
-  if (document.getElementById('mCoronaOn').checked) list.push({ type: 'corona', pos: Math.min(L, +document.getElementById('mCoronaPos').value) });
-  if (document.getElementById('mTrackOn').checked) list.push({ type: 'tracking', pos: Math.min(L, +document.getElementById('mTrackPos').value) });
-  return list;
-}
-
-function getExcitationFactor() {
-  const hv = document.getElementById('hvMode').value;
-  if (hv === 'ac50') return { qMult: 1.0, rateMult: 1.0 };
-  if (hv === 'vlf_sin') return { qMult: 1.25, rateMult: 0.85 };
-  if (hv === 'vlf_cos') return { qMult: 1.45, rateMult: 0.75 };
-  if (hv === 'dac') return { qMult: 1.15, rateMult: 0.65 };
-  return { qMult: 1, rateMult: 1 };
-}
-
-function toggleRun() {
-  state.running = !state.running;
-  document.getElementById('btnRun').textContent = state.running ? 'Pause' : 'Resume';
-}
-
-function clearPRPD() {
-  state.prpdPoints = [];
-  state.tfFilter = 'ALL';
-}
-
-function stepSimulation() {
-  if (!state.running) return;
-  const calMode = document.getElementById('calMode').checked;
-  const agingMode = document.getElementById('agingMode').checked;
-  if (agingMode && !calMode) {
-    const agEl = document.getElementById('agingPct');
-    let v = +agEl.value;
-    if (v < 100) {
-      agEl.value = (v + 0.15).toFixed(1);
-      document.getElementById('lblAging').textContent = Math.round(+agEl.value) + '%';
-    }
-  }
-
-  const aging = agingMode ? (+document.getElementById('agingPct').value / 100) : 0;
-  const vPeak = +document.getElementById('vPeak').value;
-  const vInc = +document.getElementById('vInc').value * (1 - 0.45 * aging);
-  const vExt = +document.getElementById('vExt').value;
-  const hvMode = document.getElementById('hvMode').value;
-  const { qMult, rateMult } = getExcitationFactor();
-
-  const qBase_pC = (state.Cb * (vInc - vExt) * 1e3) * 1e12 * (1 + 2.8 * aging) * qMult;
-  const dividerRatio = state.Cb / (state.Cb + state.Cc);
-  const vCavPeak = vPeak * dividerRatio;
-
-  if (!calMode && vCavPeak > vInc) {
-    const sources = getActiveSources();
-    const nAvalanche = Math.min(8, Math.floor(vCavPeak / vInc));
-    sources.forEach(src => {
-      const events = Math.max(1, Math.round(nAvalanche * 2 * rateMult));
-      for (let i = 0; i < events; i++) {
-        let phi = 0, q = 0, T_ns = 35, W_mhz = 14;
-        const posSign = Math.random() > 0.5 ? 1 : -1;
-
-        if (src.type === 'void') {
-          if (hvMode === 'vlf_cos') {
-            phi = (posSign > 0 ? 5 : 185) + (Math.random() - 0.5) * 18;
-          } else if (hvMode === 'dac') {
-            phi = (posSign > 0 ? 45 : 225) + (Math.random() - 0.5) * 45;
-          } else {
-            phi = (posSign > 0 ? 48 : 228) + (Math.random() - 0.5) * 58;
-          }
-          q = posSign * qBase_pC * (0.65 + 0.75 * Math.random());
-          T_ns = 42 + src.pos * 0.03 + (Math.random() - 0.5) * 8;
-          W_mhz = Math.max(3, 16 - src.pos * 0.005 + (Math.random() - 0.5) * 2.5);
-        } else if (src.type === 'corona') {
-          phi = 270 + (Math.random() - 0.5) * 26;
-          q = -qBase_pC * 1.6 * (0.8 + 0.4 * Math.random());
-          T_ns = 18 + src.pos * 0.02 + (Math.random() - 0.5) * 4;
-          W_mhz = Math.max(5, 34 - src.pos * 0.007 + (Math.random() - 0.5) * 4);
-        } else if (src.type === 'tracking') {
-          phi = (posSign > 0 ? 75 : 255) + (Math.random() - 0.5) * 110;
-          q = posSign * qBase_pC * 2.4 * (0.3 + 1.4 * Math.random());
-          T_ns = 75 + src.pos * 0.03 + (Math.random() - 0.5) * 15;
-          W_mhz = Math.max(2, 8 - src.pos * 0.003 + (Math.random() - 0.5) * 1.8);
-        }
-
-        phi = (phi + 360) % 360;
-        state.prpdPoints.push({ phi, q, type: src.type, pos: src.pos, T_ns, W_mhz });
-      }
+  function syncAllCanvasDimensions() {
+    const dpr = window.devicePixelRatio || 1;
+    const specs = [
+      { id: "abcCanvas", h: 195 },
+      { id: "topoCanvas", h: 90 },
+      { id: "tdrCanvas", h: 210 },
+      { id: "prpdCanvas", h: 230 },
+      { id: "tfCanvas", h: 230 }
+    ];
+    specs.forEach(s => {
+      const cv = document.getElementById(s.id);
+      const w = Math.max(200, Math.floor(cv.parentElement.clientWidth));
+      cv.style.width = w + "px";
+      cv.style.height = s.h + "px";
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(s.h * dpr);
+      cv._logicalW = w;
+      cv._logicalH = s.h;
     });
-    if (state.prpdPoints.length > 900) {
-      state.prpdPoints.splice(0, state.prpdPoints.length - 900);
+  }
+
+  function getCanvasContext(id) {
+    const cv = document.getElementById(id);
+    const dpr = window.devicePixelRatio || 1;
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w: cv._logicalW, h: cv._logicalH };
+  }
+
+  function onThresholdChange() {
+    const vIncEl = document.getElementById("vInc");
+    const vExtEl = document.getElementById("vExt");
+    let vInc = parseFloat(vIncEl.value);
+    let vExt = parseFloat(vExtEl.value);
+    if (vExt >= vInc) {
+      vExt = Math.max(0.05, +(vInc - 0.1).toFixed(2));
+      vExtEl.value = vExt;
+    }
+    state.vIncBase = vInc;
+    state.vExtBase = vExt;
+    updateAll();
+  }
+
+  function onTargetCyclesChange() {
+    state.maxCycles = parseInt(document.getElementById("targetCycles").value, 10) || 10;
+    if (state.cycleCount >= state.maxCycles) {
+      state.cycleCount = 0;
+      state.simTick = 0;
+    }
+    if (!state.isPlaying) {
+      document.getElementById("playBtn").innerHTML = `&#9654; Play (${state.maxCycles} Cycles)`;
+    }
+    renderPlotsOnly();
+  }
+
+  function stopSimulation(completed) {
+    state.isPlaying = false;
+    if (animTimer) {
+      clearInterval(animTimer);
+      animTimer = null;
+    }
+    const btn = document.getElementById("playBtn");
+    btn.innerHTML = completed
+      ? `&#9654; Replay (${state.maxCycles} Cycles)`
+      : `&#9654; Play (${state.cycleCount}/${state.maxCycles})`;
+    btn.className = "";
+    renderPlotsOnly();
+  }
+
+  function togglePlay() {
+    state.maxCycles = parseInt(document.getElementById("targetCycles").value, 10) || 10;
+    if (state.isPlaying) {
+      stopSimulation(false);
+      return;
+    }
+    if (state.cycleCount >= state.maxCycles) {
+      state.cycleCount = 0;
+      state.simTick = 0;
+    }
+    state.isPlaying = true;
+    const btn = document.getElementById("playBtn");
+    btn.innerHTML = `&#10074;&#10074; Cycle ${state.cycleCount}/${state.maxCycles}`;
+    btn.className = "active";
+
+    const stepMs = state.maxCycles >= 50 ? 90 : 180;
+    if (!animTimer) {
+      animTimer = setInterval(() => {
+        state.simTick += 1;
+        state.cycleCount += 1;
+        btn.innerHTML = `&#10074;&#10074; Cycle ${state.cycleCount}/${state.maxCycles}`;
+        renderPlotsOnly();
+        if (state.cycleCount >= state.maxCycles) {
+          stopSimulation(true);
+        }
+      }, stepMs);
     }
   }
 
-  drawWaveforms(vPeak, vInc, vExt, hvMode, calMode);
-  drawPRPD();
-  drawTDR();
-  drawTFMap();
-  updateKPIs(qBase_pC, calMode, aging);
-}
+  function applyPreset(kv) {
+    state.kvClass = kv;
+    const vSlider = document.getElementById("vApp");
+    const vIncEl = document.getElementById("vInc");
+    const vExtEl = document.getElementById("vExt");
+    if (kv === 22) {
+      state.u0 = 12.7; state.vIncBase = 2.2; state.vExtBase = 0.20; state.cbRatio = 0.228;
+      vSlider.value = 18;
+    } else if (kv === 35) {
+      state.u0 = 20.2; state.vIncBase = 2.4; state.vExtBase = 0.25; state.cbRatio = 0.143;
+      vSlider.value = 28;
+    } else {
+      state.u0 = 63.5; state.vIncBase = 2.6; state.vExtBase = 0.30; state.cbRatio = 0.078;
+      vSlider.value = 55;
+    }
+    vIncEl.value = state.vIncBase;
+    vExtEl.value = state.vExtBase;
+    updateAll();
+  }
 
-function drawWaveforms(vPeak, vInc, vExt, hvMode, calMode) {
-  const cv = document.getElementById('cvWave');
-  const ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height;
-  ctx.clearRect(0, 0, W, H);
+  function toggleCalibrator() {
+    state.calibratorOn = !state.calibratorOn;
+    const btn = document.getElementById("calBtn");
+    btn.textContent = state.calibratorOn ? "Calibrator: ON (HV Locked)" : "Calibrator: OFF";
+    btn.className = state.calibratorOn ? "active" : "secondary";
+    updateAll();
+  }
 
-  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
+  function addJoint() {
+    const L = parseFloat(document.getElementById("cableLen").value);
+    const id = Date.now();
+    state.joints.push({
+      id,
+      name: "Joint J" + (state.joints.length + 1),
+      pos: Math.round(L * 0.5),
+      gamma: 0.15
+    });
+    renderControls();
+    updateAll();
+  }
 
-  if (calMode) {
-    const qCal = +document.getElementById('calCharge').value;
-    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+  function removeJoint(id) {
+    state.joints = state.joints.filter(j => j.id !== id);
+    renderControls();
+    updateAll();
+  }
+
+  function addDefect() {
+    const L = parseFloat(document.getElementById("cableLen").value);
+    const types = ["Internal Void", "Termination Corona", "Surface Tracking", "Joint Interfacial PD"];
+    const colors = ["#38bdf8", "#f59e0b", "#ef4444", "#a855f7"];
+    const idx = state.defects.length % types.length;
+    state.defects.push({
+      id: Date.now(),
+      type: types[idx],
+      pos: Math.round(L * 0.35),
+      qBase: 110,
+      color: colors[idx]
+    });
+    renderControls();
+    updateAll();
+  }
+
+  function removeDefect(id) {
+    state.defects = state.defects.filter(d => d.id !== id);
+    if (state.selectedCluster && !state.defects.some(d => d.id === state.selectedCluster)) {
+      state.selectedCluster = null;
+    }
+    renderControls();
+    updateAll();
+  }
+
+  function syncPositions() {
+    const L = parseFloat(document.getElementById("cableLen").value);
+    state.joints.forEach(j => { if (j.pos > L) j.pos = L; });
+    state.defects.forEach(d => { if (d.pos > L) d.pos = L; });
+    renderControls();
+  }
+
+  function renderControls() {
+    const L = parseFloat(document.getElementById("cableLen").value);
+    const jDiv = document.getElementById("jointsList");
+    jDiv.innerHTML = state.joints.map((j, i) => `
+      <div class="item-box">
+        <div class="item-header">
+          <span>${j.name} (${j.pos} m | &Gamma;=${j.gamma.toFixed(2)})</span>
+          <button class="danger" style="padding:2px 7px;font-size:0.75rem" onclick="removeJoint(${j.id})">X</button>
+        </div>
+        <div class="row-2">
+          <div>
+            <label style="font-size:0.75rem;color:#94a3b8">Position (m)</label>
+            <input type="range" min="10" max="${L - 10}" value="${j.pos}"
+              oninput="state.joints[${i}].pos=parseFloat(this.value); renderControls(); updateAll()">
+          </div>
+          <div>
+            <label style="font-size:0.75rem;color:#94a3b8">Mismatch &Gamma;</label>
+            <input type="range" min="-0.45" max="0.45" step="0.01" value="${j.gamma}"
+              oninput="state.joints[${i}].gamma=parseFloat(this.value); renderControls(); updateAll()">
+          </div>
+        </div>
+      </div>
+    `).join("");
+
+    const dDiv = document.getElementById("defectsList");
+    dDiv.innerHTML = state.defects.map((d, i) => `
+      <div class="item-box">
+        <div class="item-header">
+          <span style="color:${d.color}">&#9679; ${d.type} (${d.pos} m)</span>
+          <button class="danger" style="padding:2px 7px;font-size:0.75rem" onclick="removeDefect(${d.id})">X</button>
+        </div>
+        <div class="row-2" style="margin-bottom:5px">
+          <select onchange="state.defects[${i}].type=this.value; renderControls(); updateAll()">
+            ${["Internal Void", "Termination Corona", "Surface Tracking", "Joint Interfacial PD"].map(t =>
+              `<option value="${t}" ${d.type === t ? "selected" : ""}>${t}</option>`
+            ).join("")}
+          </select>
+          <input type="number" min="0" max="${L}" value="${d.pos}"
+            onchange="state.defects[${i}].pos=Math.min(${L}, Math.max(0, parseFloat(this.value)||0)); renderControls(); updateAll()">
+        </div>
+        <label style="font-size:0.75rem;color:#94a3b8">Meter Mark: ${d.pos} m | Base Severity: ${d.qBase} pC</label>
+        <input type="range" min="0" max="${L}" value="${d.pos}"
+          oninput="state.defects[${i}].pos=parseFloat(this.value); renderControls(); updateAll()">
+      </div>
+    `).join("");
+  }
+
+  function drawABCCavityWaveform(vAppRms, hvMode) {
+    const { ctx, w, h } = getCanvasContext("abcCanvas");
+    ctx.clearRect(0, 0, w, h);
+
+    const padL = 52, padR = 52, padT = 14, padB = 22;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const midY = padT + plotH / 2;
+
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 1;
+    ctx.font = "10px sans-serif";
+
+    for (let g = 0; g <= 4; g++) {
+      const gy = padT + (g / 4) * plotH;
+      ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(padL + plotW, gy); ctx.stroke();
+      const hvLabel = Math.round(((2 - g) / 2) * FIXED_ABC_HV_MAX_KV);
+      const vcLabel = (((2 - g) / 2) * FIXED_ABC_VC_MAX_KV).toFixed(1);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillText((hvLabel > 0 ? "+" : "") + hvLabel + "kV", 4, gy + 3);
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillText((vcLabel > 0 ? "+" : "") + vcLabel + "kV", padL + plotW + 5, gy + 3);
+    }
+
+    ctx.strokeStyle = "#334155";
+    ctx.beginPath(); ctx.moveTo(padL, midY); ctx.lineTo(padL + plotW, midY); ctx.stroke();
+
+    if (state.calibratorOn) {
+      ctx.fillStyle = "#22c55e";
+      ctx.font = "12px sans-serif";
+      ctx.fillText("Calibrator Mode Active - High Voltage Source Isolated (0 kV)", padL + 24, midY - 8);
+      return;
+    }
+
+    const vInc = state.vIncBase / state.agingFactor;
+    const vExt = state.vExtBase;
+    const vPeak = vAppRms * Math.SQRT2;
+    const steps = 720;
+
+    // Draw +/- Vinc and +/- Vext threshold lines on cavity axis
+    const yIncPos = midY - (vInc / FIXED_ABC_VC_MAX_KV) * (plotH / 2);
+    const yIncNeg = midY + (vInc / FIXED_ABC_VC_MAX_KV) * (plotH / 2);
+    const yExtPos = midY - (vExt / FIXED_ABC_VC_MAX_KV) * (plotH / 2);
+    const yExtNeg = midY + (vExt / FIXED_ABC_VC_MAX_KV) * (plotH / 2);
+
+    ctx.save();
+    ctx.strokeStyle = "rgba(239, 68, 68, 0.55)";
+    ctx.setLineDash([4, 4]);
     ctx.beginPath();
-    for (let x = 0; x < W; x++) {
-      const t = x / W;
-      let y = H / 2;
-      if (t > 0.2) {
-        const dt = (t - 0.2) * 40;
-        y -= (qCal / 500) * (H * 0.38) * Math.exp(-dt * 0.7) * Math.cos(dt * 5);
+    ctx.moveTo(padL, yIncPos); ctx.lineTo(padL + plotW, yIncPos);
+    ctx.moveTo(padL, yIncNeg); ctx.lineTo(padL + plotW, yIncNeg);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(34, 197, 94, 0.45)";
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath();
+    ctx.moveTo(padL, yExtPos); ctx.lineTo(padL + plotW, yExtPos);
+    ctx.moveTo(padL, yExtNeg); ctx.lineTo(padL + plotW, yExtNeg);
+    ctx.stroke();
+    ctx.restore();
+
+    const vAppArr = new Float32Array(steps + 1);
+    for (let i = 0; i <= steps; i++) {
+      const deg = i;
+      const rad = (deg * Math.PI) / 180;
+      let norm = Math.sin(rad);
+      if (hvMode === "vlf_cos") {
+        norm = Math.tanh(Math.sin(rad) * 5);
+      } else if (hvMode === "dac") {
+        if (deg < 140) {
+          norm = (deg / 140);
+        } else {
+          const oscDeg = deg - 140;
+          norm = Math.cos((oscDeg * 3.5 * Math.PI) / 180) * Math.exp(-oscDeg / 260);
+        }
       }
-      if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      vAppArr[i] = vPeak * norm;
+    }
+
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const x = padL + (i / steps) * plotW;
+      const y = midY - (vAppArr[i] / FIXED_ABC_HV_MAX_KV) * (plotH / 2);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
     }
     ctx.stroke();
-    ctx.fillStyle = '#38bdf8'; ctx.font = '12px sans-serif';
-    ctx.fillText(`IEC 60270 Calibrator Pulse: ${qCal} pC | Measured Z_m Response`, 12, 20);
-    return;
-  }
 
-  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let x = 0; x < W; x++) {
-    const th = (x / W) * 2 * Math.PI;
-    let val = 0;
-    if (hvMode === 'ac50' || hvMode === 'vlf_sin') {
-      val = Math.sin(th);
-    } else if (hvMode === 'vlf_cos') {
-      const s = Math.sin(th);
-      val = Math.tanh(s * 6);
-    } else if (hvMode === 'dac') {
-      if (th < Math.PI * 0.6) val = th / (Math.PI * 0.6);
-      else {
-        const td = th - Math.PI * 0.6;
-        val = Math.exp(-td * 0.45) * Math.cos(td * 6);
+    const dividerGain = state.cbRatio * 1.15;
+    let vCavity = 0;
+    const dischargeMarkers = [];
+
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      if (i > 0) {
+        const dV = vAppArr[i] - vAppArr[i - 1];
+        vCavity += dividerGain * dV;
+      }
+      const x = padL + (i / steps) * plotW;
+      let y = midY - (vCavity / FIXED_ABC_VC_MAX_KV) * (plotH / 2);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+
+      if (vCavity >= vInc) {
+        vCavity = vExt;
+        const yAfter = midY - (vCavity / FIXED_ABC_VC_MAX_KV) * (plotH / 2);
+        ctx.lineTo(x, yAfter);
+        dischargeMarkers.push({ x, y: yAfter });
+      } else if (vCavity <= -vInc) {
+        vCavity = -vExt;
+        const yAfter = midY - (vCavity / FIXED_ABC_VC_MAX_KV) * (plotH / 2);
+        ctx.lineTo(x, yAfter);
+        dischargeMarkers.push({ x, y: yAfter });
       }
     }
-    const y = H/2 - val * (H * 0.38) * (vPeak / 60);
-    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  }
-  ctx.stroke();
+    ctx.stroke();
 
-  const dividerRatio = state.Cb / (state.Cb + state.Cc);
-  const vCavMax = vPeak * dividerRatio;
-  ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  let vCav = 0, prevIdeal = 0;
-  for (let x = 0; x < W; x++) {
-    const th = (x / W) * 2 * Math.PI;
-    let norm = Math.sin(th);
-    if (hvMode === 'vlf_cos') norm = Math.tanh(Math.sin(th) * 6);
-    if (hvMode === 'dac') {
-      norm = th < Math.PI * 0.6 ? th / (Math.PI * 0.6) : Math.exp(-(th - Math.PI * 0.6) * 0.45) * Math.cos((th - Math.PI * 0.6) * 6);
-    }
-    const ideal = norm * vCavMax;
-    vCav += (ideal - prevIdeal);
-    prevIdeal = ideal;
-    if (vCav >= vInc) vCav = vExt;
-    if (vCav <= -vInc) vCav = -vExt;
-    const y = H/2 - (vCav / Math.max(vInc * 1.3, 3.5)) * (H * 0.38);
-    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  }
-  ctx.stroke();
+    ctx.fillStyle = "#ef4444";
+    dischargeMarkers.forEach(m => {
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+    });
 
-  ctx.fillStyle = '#38bdf8'; ctx.fillText('Applied HV (kV)', 10, 18);
-  ctx.fillStyle = '#f59e0b'; ctx.fillText('Void Voltage V_Cc (Sawtooth Collapse)', 120, 18);
-}
-
-function isGated(phi) {
-  if (!document.getElementById('gateOn').checked) return false;
-  const a = +document.getElementById('gateA').value;
-  const b = +document.getElementById('gateB').value;
-  return a <= b ? (phi >= a && phi <= b) : (phi >= a || phi <= b);
-}
-
-function drawPRPD() {
-  const cv = document.getElementById('cvPRPD');
-  const ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height;
-  ctx.clearRect(0, 0, W, H);
-
-  ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(0, H/2); ctx.lineTo(W, H/2); ctx.stroke();
-
-  if (document.getElementById('gateOn').checked) {
-    const a = +document.getElementById('gateA').value;
-    const b = +document.getElementById('gateB').value;
-    ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
-    const x1 = (a / 360) * W, x2 = (b / 360) * W;
-    if (a <= b) ctx.fillRect(x1, 0, x2 - x1, H);
-    else { ctx.fillRect(x1, 0, W - x1, H); ctx.fillRect(0, 0, x2, H); }
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "10px sans-serif";
+    ctx.fillText("0°", padL, h - 6);
+    ctx.fillText("180°", padL + plotW * 0.25 - 10, h - 6);
+    ctx.fillText("360° (Cycle 1)", padL + plotW * 0.5 - 28, h - 6);
+    ctx.fillText("540°", padL + plotW * 0.75 - 10, h - 6);
+    ctx.fillText("720° (Cycle 2)", padL + plotW - 62, h - 6);
   }
 
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-  ctx.beginPath();
-  for (let x = 0; x < W; x++) {
-    const y = H/2 - Math.sin((x / W) * 2 * Math.PI) * (H * 0.4);
-    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  }
-  ctx.stroke();
+  function drawTopology(L) {
+    const { ctx, w, h } = getCanvasContext("topoCanvas");
+    ctx.clearRect(0, 0, w, h);
+    const pad = 36;
+    const usableW = w - pad * 2;
+    const y = 44;
 
-  const maxQ = Math.max(100, ...state.prpdPoints.map(p => Math.abs(p.q) * 1.2));
-  const noise = +document.getElementById('noiseLvl').value;
-  const denoise = document.getElementById('denoiseOn').checked;
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(pad, y);
+    ctx.lineTo(w - pad, y);
+    ctx.stroke();
 
-  if (!denoise && noise > 0) {
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
-    for (let i = 0; i < 120; i++) {
-      const nx = Math.random() * W;
-      const ny = H/2 + (Math.random() - 0.5) * 2 * (noise / maxQ) * (H * 0.42);
-      ctx.fillRect(nx, ny, 2, 2);
-    }
-  }
-
-  const colors = { void: '#22c55e', corona: '#f59e0b', tracking: '#ef4444' };
-  state.prpdPoints.forEach(p => {
-    if (isGated(p.phi)) return;
-    if (state.tfFilter !== 'ALL' && p.type !== state.tfFilter) return;
-    const x = (p.phi / 360) * W;
-    const y = H/2 - (p.q / maxQ) * (H * 0.42);
-    ctx.fillStyle = colors[p.type] || '#38bdf8';
-    ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
-  });
-
-  ctx.fillStyle = '#94a3b8'; ctx.font = '11px sans-serif';
-  ctx.fillText(`0°`, 4, H - 6); ctx.fillText(`180°`, W/2 - 10, H - 6); ctx.fillText(`360°`, W - 26, H - 6);
-  ctx.fillText(`±${Math.round(maxQ)} pC | Filter: ${state.tfFilter.toUpperCase()}`, 10, 16);
-}
-
-function drawTDR() {
-  const cv = document.getElementById('cvTDR');
-  const ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height;
-  ctx.clearRect(0, 0, W, H);
-
-  const L = +document.getElementById('cableLen').value;
-  const vel = +document.getElementById('propVel').value;
-  const tMax_us = (2 * L / vel) * 1.15;
-  const sources = getActiveSources();
-  const noise = +document.getElementById('noiseLvl').value;
-  const denoise = document.getElementById('denoiseOn').checked;
-
-  state.joints.forEach((j, idx) => {
-    const tJoint = (2 * j.pos) / vel;
-    const xJ = (tJoint / tMax_us) * W;
-    ctx.strokeStyle = 'rgba(168, 85, 247, 0.5)';
-    ctx.setLineDash([4, 3]);
-    ctx.beginPath(); ctx.moveTo(xJ, 18); ctx.lineTo(xJ, H - 15); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = '#c084fc'; ctx.font = '10px sans-serif';
-    ctx.fillText(`J${idx+1}(${j.pos}m)`, xJ + 3, 28 + idx * 11);
-  });
-
-  const tEnd = (2 * L) / vel;
-  const xEnd = (tEnd / tMax_us) * W;
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
-  ctx.beginPath(); ctx.moveTo(xEnd, 15); ctx.lineTo(xEnd, H - 15); ctx.stroke();
-  ctx.fillStyle = '#38bdf8'; ctx.fillText(`Far End (${L}m)`, Math.max(5, xEnd - 65), 16);
-
-  ctx.strokeStyle = '#22c55e'; ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  for (let x = 0; x < W; x++) {
-    const t = (x / W) * tMax_us;
-    let sig = 0;
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(pad - 6, y - 12, 12, 24);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "11px sans-serif";
+    ctx.fillText("Near End (0 m)", pad - 14, y - 18);
+    ctx.fillText("Far End (" + L + " m)", w - pad - 55, y - 18);
 
     state.joints.forEach(j => {
-      const tj = (2 * j.pos) / vel;
-      sig += j.gamma * 0.45 * Math.exp(-Math.pow((t - tj) / 0.14, 2));
+      const x = pad + (j.pos / L) * usableW;
+      ctx.fillStyle = "#22c55e";
+      ctx.fillRect(x - 5, y - 9, 10, 18);
+      ctx.fillStyle = "#86efac";
+      ctx.fillText(j.name + " (" + j.pos + "m)", x - 24, y + 24);
     });
 
-    sources.forEach((s, i) => {
-      if (state.tfFilter !== 'ALL' && s.type !== state.tfFilter) return;
-      const t0 = 0.25 + i * 0.08;
-      const dt = (2 * (L - s.pos)) / vel;
-      const tRef = t0 + dt;
-      const att = Math.exp(-0.0005 * (2 * (L - s.pos)));
-      sig += 0.85 * Math.exp(-Math.pow((t - t0) / 0.12, 2));
-      sig += 0.72 * att * Math.exp(-Math.pow((t - tRef) / 0.16, 2));
+    state.defects.forEach(d => {
+      const x = pad + (d.pos / L) * usableW;
+      ctx.fillStyle = d.color;
+      ctx.beginPath();
+      ctx.arc(x, y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillText(d.pos + "m", x - 12, y - 13);
     });
+  }
 
-    if (!denoise && noise > 0) {
-      sig += (Math.random() - 0.5) * (noise / 120);
+  function drawTDR(L, v, noiseLvl, denoiseOn) {
+    const { ctx, w, h } = getCanvasContext("tdrCanvas");
+    ctx.clearRect(0, 0, w, h);
+
+    const maxTimeUs = FIXED_TDR_WINDOW_US;
+    const samples = 800;
+    const trace = new Float32Array(samples);
+    const alpha = 0.00055;
+    const deltaVScale = Math.max(0.25, (state.vIncBase - state.vExtBase) / 2.0);
+
+    function addPulse(tCenter, amp, widthUs) {
+      for (let i = 0; i < samples; i++) {
+        const t = (i / samples) * maxTimeUs;
+        const dt = t - tCenter;
+        if (Math.abs(dt) < widthUs * 4.5) {
+          trace[i] += amp * Math.exp(-(dt * dt) / (2 * widthUs * widthUs)) * Math.cos((dt / widthUs) * 1.6);
+        }
+      }
     }
-    const y = H * 0.72 - sig * (H * 0.52);
-    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+
+    if (state.calibratorOn) {
+      const qCal = parseFloat(document.getElementById("calCharge").value);
+      const calAmp = (qCal / 100) * 0.85;
+      addPulse(0.6, calAmp, 0.18);
+      const tFar = 0.6 + (2 * L) / v;
+      addPulse(tFar, calAmp * Math.exp(-2 * alpha * L), 0.24);
+      state.joints.forEach(j => {
+        const tj = 0.6 + (2 * j.pos) / v;
+        addPulse(tj, calAmp * j.gamma * Math.exp(-2 * alpha * j.pos), 0.20);
+      });
+    } else {
+      const activeDefects = state.selectedCluster
+        ? state.defects.filter(d => d.id === state.selectedCluster)
+        : state.defects;
+
+      activeDefects.forEach((d, idx) => {
+        const t0 = 0.6 + idx * 0.35;
+        const attDirect = Math.exp(-alpha * d.pos);
+        const attRefl = Math.exp(-alpha * (2 * L - d.pos));
+        const amp0 = (d.qBase / 150) * deltaVScale * attDirect;
+        addPulse(t0, amp0, 0.16);
+
+        const dtRefl = (2 * (L - d.pos)) / v;
+        addPulse(t0 + dtRefl, (d.qBase / 150) * deltaVScale * attRefl * 0.88, 0.22);
+
+        state.joints.forEach(j => {
+          const dist = Math.abs(j.pos - d.pos) + j.pos;
+          const tJoint = t0 + (dist - d.pos) / v;
+          if (tJoint > t0 + 0.15) {
+            addPulse(tJoint, amp0 * j.gamma * 0.75, 0.19);
+          }
+        });
+      });
+    }
+
+    const effNoise = denoiseOn ? noiseLvl * 0.0015 : noiseLvl * 0.008;
+    const phaseShift = state.simTick * 1.37;
+    for (let i = 0; i < samples; i++) {
+      trace[i] += (Math.sin(i * 12.9898 + phaseShift) * 43758.5453 % 1 - 0.5) * effNoise * 2;
+    }
+
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 1;
+    for (let g = 1; g < 5; g++) {
+      const gy = (h / 5) * g;
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+    }
+
+    const tFarEnd = 0.6 + (2 * L) / v;
+    if (tFarEnd <= maxTimeUs) {
+      const xFar = (tFarEnd / maxTimeUs) * w;
+      ctx.save();
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.4)";
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(xFar, 12); ctx.lineTo(xFar, h - 18); ctx.stroke();
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "10px sans-serif";
+      ctx.fillText(`End (${L}m)`, Math.min(w - 58, xFar + 4), 16);
+      ctx.restore();
+    }
+
+    const midY = h * 0.55;
+    ctx.strokeStyle = "#334155";
+    ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(w, midY); ctx.stroke();
+
+    ctx.strokeStyle = state.calibratorOn ? "#22c55e" : "#38bdf8";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let i = 0; i < samples; i++) {
+      const x = (i / samples) * w;
+      const y = midY - trace[i] * (h * 0.36);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "11px sans-serif";
+    ctx.fillText("0 µs", 6, h - 8);
+    ctx.fillText(maxTimeUs.toFixed(1) + " µs (Fixed TDR Scale)", w - 165, h - 8);
   }
-  ctx.stroke();
 
-  ctx.fillStyle = '#94a3b8'; ctx.font = '11px sans-serif';
-  ctx.fillText(`0 μs`, 4, H - 5);
-  ctx.fillText(`Time Delay (max ${tMax_us.toFixed(2)} μs)`, W - 140, H - 5);
-}
+  function drawPRPD(vApp, hvMode, noiseLvl, denoiseOn) {
+    const { ctx, w, h } = getCanvasContext("prpdCanvas");
+    ctx.clearRect(0, 0, w, h);
 
-function drawTFMap() {
-  const cv = document.getElementById('cvTF');
-  const ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height;
-  ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let deg = 0; deg <= 360; deg += 4) {
+      const x = (deg / 360) * w;
+      const rad = (deg * Math.PI) / 180;
+      let wave = Math.sin(rad);
+      if (hvMode === "vlf_cos") wave = Math.tanh(Math.sin(rad) * 4);
+      if (hvMode === "dac") wave = Math.sin(rad * 3) * Math.exp(-deg / 240);
+      const y = h / 2 - wave * (h * 0.38);
+      if (deg === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
 
-  ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
-  ctx.strokeRect(32, 12, W - 44, H - 34);
+    if (state.calibratorOn) {
+      ctx.fillStyle = "#22c55e";
+      ctx.font = "12px sans-serif";
+      ctx.fillText("Calibrator Active - HV Off (Injecting Reference Pulses)", 20, h / 2);
+      return 0;
+    }
 
-  const colors = { void: '#22c55e', corona: '#f59e0b', tracking: '#ef4444' };
-  state.prpdPoints.slice(-250).forEach(p => {
-    const x = 32 + Math.min(1, p.T_ns / 140) * (W - 44);
-    const y = (H - 22) - Math.min(1, p.W_mhz / 45) * (H - 34);
-    ctx.fillStyle = (state.tfFilter === 'ALL' || state.tfFilter === p.type) ? colors[p.type] : '#334155';
-    ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+    let maxQ = 0;
+    const activeDefects = state.selectedCluster
+      ? state.defects.filter(d => d.id === state.selectedCluster)
+      : state.defects;
+
+    // Physical coupling between Vinc, Vext, and PD inception / apparent charge
+    const vIncEff = state.vIncBase / state.agingFactor;
+    const deltaVFactor = Math.max(0.15, (state.vIncBase - state.vExtBase) / 2.0);
+    const vInceptionApplied = (vIncEff / (state.cbRatio * 1.15)) / Math.SQRT2;
+    const inceptionRatio = vApp / Math.max(0.5, vInceptionApplied);
+    const cyclesToDraw = Math.max(1, state.cycleCount);
+
+    if (inceptionRatio >= 1.0) {
+      activeDefects.forEach((d, dIdx) => {
+        const perCycle = Math.min(24, Math.round(7 * inceptionRatio * (2.0 / Math.max(0.5, deltaVFactor * 2.0))));
+        ctx.fillStyle = d.color;
+        for (let c = 0; c < cyclesToDraw; c++) {
+          for (let i = 0; i < perCycle; i++) {
+            const seed = Math.sin((i + 1 + c * 17.3) * 78.233 + dIdx * 19.1) * 43758.5453;
+            const r1 = seed - Math.floor(seed);
+            const r2 = ((seed * 1.7) - Math.floor(seed * 1.7));
+
+            let deg = 45;
+            let pol = 1;
+            if (d.type === "Internal Void" || d.type === "Joint Interfacial PD") {
+              const half = i % 2 === 0;
+              deg = half ? (15 + r1 * 70) : (195 + r1 * 70);
+              pol = half ? 1 : -1;
+              if (hvMode === "vlf_cos") deg = half ? (r1 * 22) : (180 + r1 * 22);
+            } else if (d.type === "Termination Corona") {
+              deg = 250 + r1 * 40;
+              pol = -1;
+            } else {
+              deg = (i % 2 === 0 ? 10 : 190) + r1 * 140;
+              pol = i % 2 === 0 ? 1 : -1;
+            }
+
+            const q = d.qBase * deltaVFactor * state.agingFactor * (0.55 + r2 * 0.85) * Math.min(1.6, 0.75 + inceptionRatio * 0.25);
+            if (q > maxQ) maxQ = q;
+            const x = (deg / 360) * w;
+            const yNorm = Math.min(0.95, q / FIXED_PRPD_RANGE_PC);
+            const y = h / 2 - pol * yNorm * (h * 0.44);
+            ctx.beginPath();
+            ctx.arc(x, y, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      });
+    }
+
+    if (!denoiseOn && noiseLvl > 0) {
+      ctx.fillStyle = "rgba(148, 163, 184, 0.35)";
+      for (let i = 0; i < 120; i++) {
+        const x = (((i + state.simTick) * 37) % 360) / 360 * w;
+        const y = h / 2 + ((((i + state.simTick) * 19) % 20) - 10) * (noiseLvl / 40);
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "11px sans-serif";
+    ctx.fillText("0°", 4, h - 6);
+    ctx.fillText("180°", w / 2 - 12, h - 6);
+    ctx.fillText("360°", w - 28, h - 6);
+    ctx.fillText(`±${FIXED_PRPD_RANGE_PC} pC`, 6, 14);
+    ctx.fillText(`Cycles: ${state.cycleCount}/${state.maxCycles}`, w - 95, 14);
+    return maxQ;
+  }
+
+  function drawTFMap(L) {
+    const { ctx, w, h } = getCanvasContext("tfCanvas");
+    ctx.clearRect(0, 0, w, h);
+    tfClusters = [];
+
+    ctx.strokeStyle = "#334155";
+    ctx.strokeRect(36, 14, w - 50, h - 42);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "11px sans-serif";
+    ctx.fillText(`Equivalent Time Duration T (0–${FIXED_TF_MAX_T_NS} ns) →`, w / 2 - 105, h - 6);
+    ctx.fillText(`${FIXED_TF_MAX_W_MHZ} MHz`, 2, 22);
+
+    state.defects.forEach((d) => {
+      const distRatio = d.pos / FIXED_CABLE_REF_M;
+      let baseT = 35 + distRatio * 110 + (d.type === "Surface Tracking" ? 45 : 0);
+      let baseW = Math.max(4, 38 - distRatio * 24 - (d.type === "Surface Tracking" ? 8 : 0));
+
+      const cx = 36 + Math.min(0.92, baseT / FIXED_TF_MAX_T_NS) * (w - 50);
+      const cy = (h - 28) - Math.min(0.92, baseW / FIXED_TF_MAX_W_MHZ) * (h - 42);
+      tfClusters.push({ id: d.id, type: d.type, cx, cy, r: 22 });
+
+      const isSelected = state.selectedCluster === d.id;
+      ctx.strokeStyle = isSelected ? "#ffffff" : d.color;
+      ctx.lineWidth = isSelected ? 2.5 : 1.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = d.color;
+      for (let k = 0; k < 18; k++) {
+        const ang = k * 2.1 + state.simTick * 0.15;
+        const rad = (k % 5) * 2.6;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillText(d.type + " (" + d.pos + "m)", Math.min(w - 130, cx - 28), cy - 24);
+    });
+  }
+
+  document.getElementById("tfCanvas").addEventListener("click", (e) => {
+    const rect = e.target.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const hit = tfClusters.find(c => Math.hypot(c.cx - x, c.cy - y) <= c.r + 6);
+    if (hit) {
+      state.selectedCluster = state.selectedCluster === hit.id ? null : hit.id;
+    } else {
+      state.selectedCluster = null;
+    }
+    updateAll();
   });
 
-  ctx.fillStyle = '#94a3b8'; ctx.font = '11px sans-serif';
-  ctx.fillText('45 MHz', 2, 20);
-  ctx.fillText('0 MHz', 4, H - 22);
-  ctx.fillText('Equivalent Pulse Duration T (0 → 140 ns)', W/2 - 95, H - 6);
-}
+  function updateTable(L, v) {
+    const tbody = document.getElementById("locTableBody");
+    const deltaVFactor = Math.max(0.15, (state.vIncBase - state.vExtBase) / 2.0);
+    let rows = [];
 
-document.getElementById('cvTF').addEventListener('click', (e) => {
-  const rect = e.target.getBoundingClientRect();
-  const clickX = ((e.clientX - rect.left) / rect.width) * e.target.width;
-  const clickY = ((e.clientY - rect.top) / rect.height) * e.target.height;
-  let best = 'ALL', bestDist = 45;
-  state.prpdPoints.slice(-250).forEach(p => {
-    const x = 32 + Math.min(1, p.T_ns / 140) * (e.target.width - 44);
-    const y = (e.target.height - 22) - Math.min(1, p.W_mhz / 45) * (e.target.height - 34);
-    const d = Math.hypot(x - clickX, y - clickY);
-    if (d < bestDist) { bestDist = d; best = p.type; }
-  });
-  state.tfFilter = (state.tfFilter === best) ? 'ALL' : best;
-});
+    state.joints.forEach(j => {
+      const dt = (2 * j.pos) / v;
+      const calcPos = (v * dt) / 2;
+      rows.push(`
+        <tr>
+          <td><strong>${j.name}</strong></td>
+          <td>Cable Splice</td>
+          <td>${j.pos.toFixed(1)} m</td>
+          <td>${dt.toFixed(2)} &mu;s</td>
+          <td>${calcPos.toFixed(1)} m</td>
+          <td>&Gamma; = ${j.gamma >= 0 ? "+" : ""}${j.gamma.toFixed(2)}</td>
+          <td><span class="badge b-blue">Normal Splice</span></td>
+        </tr>
+      `);
+    });
 
-function updateKPIs(qBase_pC, calMode, aging) {
-  const L = +document.getElementById('cableLen').value;
-  const vel = +document.getElementById('propVel').value;
-  const sources = getActiveSources();
+    state.defects.forEach(d => {
+      const dtRefl = (2 * (L - d.pos)) / v;
+      const calcPos = L - (v * dtRefl) / 2;
+      const estQ = Math.round(d.qBase * deltaVFactor * state.agingFactor);
+      const badge = estQ > 250
+        ? `<span class="badge b-red">Critical (IEEE 400.3)</span>`
+        : estQ > 100
+          ? `<span class="badge b-amber">Aged / Monitor</span>`
+          : `<span class="badge b-green">Minor / Early</span>`;
+      rows.push(`
+        <tr>
+          <td style="color:${d.color}"><strong>&#9679; ${d.type}</strong></td>
+          <td>PD Defect</td>
+          <td>${d.pos.toFixed(1)} m</td>
+          <td>${dtRefl.toFixed(2)} &mu;s</td>
+          <td>${calcPos.toFixed(1)} m</td>
+          <td>~${estQ} pC</td>
+          <td>${badge}</td>
+        </tr>
+      `);
+    });
 
-  if (calMode) {
-    const qCal = +document.getElementById('calCharge').value;
-    document.getElementById('kpiQ').textContent = qCal.toFixed(1) + ' pC (CAL)';
-    document.getElementById('kpiClass').textContent = 'IEC 60270 Calibration';
-    document.getElementById('kpiGrade').innerHTML = '<span class="badge b-green">CALIBRATED</span>';
-    return;
+    tbody.innerHTML = rows.join("");
   }
 
-  const pts = state.prpdPoints.filter(p => !isGated(p.phi));
-  const peakQ = pts.length ? Math.max(...pts.map(p => Math.abs(p.q))) : 0;
-  document.getElementById('kpiQ').textContent = peakQ.toFixed(1) + ' pC';
+  function renderPlotsOnly() {
+    const vApp = parseFloat(document.getElementById("vApp").value);
+    const L = parseFloat(document.getElementById("cableLen").value);
+    const v = parseFloat(document.getElementById("vel").value);
+    const noiseLvl = parseFloat(document.getElementById("noiseLvl").value);
+    const denoiseOn = document.getElementById("denoise").value === "on";
+    const hvMode = document.getElementById("hvMode").value;
+    const agingOn = document.getElementById("agingMode").value === "on";
 
-  if (sources.length) {
-    const s0 = sources[0];
-    const dt = (2 * (L - s0.pos)) / vel;
-    const estPos = L - (vel * dt) / 2;
-    document.getElementById('kpiDist').textContent = estPos.toFixed(1) + ' m';
+    if (agingOn) {
+      state.agingFactor = Math.min(2.4, 1.0 + (state.cycleCount / Math.max(1, state.maxCycles)) * 0.9);
+    } else {
+      state.agingFactor = 1.0;
+    }
+
+    drawABCCavityWaveform(vApp, hvMode);
+    drawTopology(L);
+    drawTDR(L, v, noiseLvl, denoiseOn);
+    const maxQ = drawPRPD(vApp, hvMode, noiseLvl, denoiseOn);
+    drawTFMap(L);
+
+    document.getElementById("mCharge").textContent = state.calibratorOn
+      ? document.getElementById("calCharge").value + " pC (Cal)"
+      : Math.round(maxQ) + " pC";
+
+    const gradeEl = document.getElementById("mGrade");
+    if (maxQ > 250) {
+      gradeEl.innerHTML = `<span class="badge b-red">CRITICAL - Action Req.</span>`;
+    } else if (maxQ > 100) {
+      gradeEl.innerHTML = `<span class="badge b-amber">AGED - Monitor</span>`;
+    } else {
+      gradeEl.innerHTML = `<span class="badge b-green">NORMAL</span>`;
+    }
+
+    if (agingOn) {
+      updateTable(L, v);
+    }
   }
 
-  const mode = document.getElementById('defectMode').value;
-  const clsMap = {
-    void: 'Internal Void (96%)',
-    corona: 'Termination Corona (98%)',
-    tracking: 'Surface Tracking (94%)',
-    multi: `Multi-Source (${sources.length} active)`
-  };
-  document.getElementById('kpiClass').textContent = peakQ > 1 ? clsMap[mode] : 'No PD Inception';
+  function updateAll() {
+    const vApp = parseFloat(document.getElementById("vApp").value);
+    const L = parseFloat(document.getElementById("cableLen").value);
+    const v = parseFloat(document.getElementById("vel").value);
+    const noiseLvl = parseFloat(document.getElementById("noiseLvl").value);
 
-  let gradeHTML = '<span class="badge b-green">NORMAL (IEEE 400.3)</span>';
-  if (peakQ > 250 || aging > 0.75) {
-    gradeHTML = '<span class="badge b-red">CRITICAL / ACTION</span>';
-  } else if (peakQ > 50 || aging > 0.35) {
-    gradeHTML = '<span class="badge b-amber">AGED / MONITOR</span>';
+    document.getElementById("vAppVal").textContent = vApp.toFixed(1) + " kV";
+    document.getElementById("vIncVal").textContent = state.vIncBase.toFixed(1) + " kV";
+    document.getElementById("vExtVal").textContent = state.vExtBase.toFixed(2) + " kV";
+    document.getElementById("lenVal").textContent = L + " m";
+    document.getElementById("velVal").textContent = v.toFixed(1) + " m/µs";
+    document.getElementById("noiseVal").textContent = noiseLvl + "%";
+
+    const scaleFactor = (1 + (L / 2500) * 0.35).toFixed(2);
+    document.getElementById("mScale").textContent = scaleFactor + " pC/mV";
+
+    const sel = state.defects.find(d => d.id === state.selectedCluster);
+    document.getElementById("mFilter").textContent = sel ? sel.type + " (" + sel.pos + "m)" : "All Sources";
+
+    renderPlotsOnly();
+    updateTable(L, v);
   }
-  document.getElementById('kpiGrade').innerHTML = gradeHTML;
-}
 
-function updateDiagnosticsTable() {
-  const tbody = document.getElementById('tdrTableBody');
-  const L = +document.getElementById('cableLen').value;
-  const vel = +document.getElementById('propVel').value;
-  const sources = getActiveSources();
-  let rows = '';
+  function exportReport() {
+    const L = document.getElementById("cableLen").value;
+    const v = document.getElementById("vel").value;
+    const vApp = document.getElementById("vApp").value;
+    const hvMode = document.getElementById("hvMode").value;
+    const deltaVFactor = Math.max(0.15, (state.vIncBase - state.vExtBase) / 2.0);
+    const lines = [
+      "=== XLPE CABLE NETWORK & PD LOCALIZATION DIAGNOSTIC REPORT ===",
+      "Please contact Mr. Si Huy Cuong Nguyen at nguyensihuycuong@gmail.com for more information.",
+      "Cable Voltage Class: " + state.kvClass + " kV (U0 = " + state.u0 + " kV)",
+      "Test Voltage: " + vApp + " kV | Excitation Mode: " + hvMode,
+      "Cavity Inception Voltage (Vinc): " + state.vIncBase.toFixed(1) + " kV | Extinction Voltage (Vext): " + state.vExtBase.toFixed(2) + " kV",
+      "Cable Length: " + L + " m | Propagation Velocity: " + v + " m/us",
+      "Simulated Cycles: " + state.cycleCount + " / " + state.maxCycles,
+      "Max Apparent Charge (Q_IEC): " + document.getElementById("mCharge").textContent,
+      "IEEE 400.3 Condition Grade: " + document.getElementById("mGrade").textContent,
+      "",
+      "--- CABLE JOINTS / SPLICES ---",
+      ...state.joints.map(j => `${j.name}: ${j.pos} m (Gamma = ${j.gamma.toFixed(2)})`),
+      "",
+      "--- LOCALIZED PD DEFECTS ---",
+      ...state.defects.map(d => `${d.type}: ${d.pos} m (~${Math.round(d.qBase * deltaVFactor * state.agingFactor)} pC)`)
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "XLPE_Cable_PD_Localization_Report.txt";
+    a.click();
+  }
 
-  sources.forEach((s, idx) => {
-    const dt = (2 * (L - s.pos)) / vel;
-    const calcPos = L - (vel * dt) / 2;
-    const label = s.type === 'void' ? 'Internal Void' : (s.type === 'corona' ? 'Termination Corona' : 'Surface Tracking');
-    const tfTxt = s.type === 'void' ? '~42 ns / 15 MHz' : (s.type === 'corona' ? '~18 ns / 34 MHz' : '~75 ns / 8 MHz');
-    rows += `<tr>
-      <td><strong>Defect #${idx+1}: ${label}</strong></td>
-      <td>${s.pos.toFixed(1)} m</td>
-      <td>${dt.toFixed(2)} &mu;s</td>
-      <td><strong>${calcPos.toFixed(1)} m</strong></td>
-      <td>Active PD Source</td>
-      <td>${tfTxt}</td>
-    </tr>`;
+  syncAllCanvasDimensions();
+  renderControls();
+  updateAll();
+  window.addEventListener("resize", () => {
+    syncAllCanvasDimensions();
+    renderPlotsOnly();
   });
-
-  state.joints.forEach((j, idx) => {
-    const dt = (2 * j.pos) / vel;
-    const calcPos = (vel * dt) / 2;
-    rows += `<tr>
-      <td>Intermediate Joint / Splice #${idx+1}</td>
-      <td>${j.pos.toFixed(1)} m</td>
-      <td>${dt.toFixed(2)} &mu;s</td>
-      <td>${calcPos.toFixed(1)} m</td>
-      <td>&Gamma; = ${j.gamma >= 0 ? '+' : ''}${j.gamma.toFixed(2)}</td>
-      <td>Impedance Mismatch</td>
-    </tr>`;
-  });
-
-  tbody.innerHTML = rows;
-}
-
-function exportReport() {
-  const L = document.getElementById('cableLen').value;
-  const vel = document.getElementById('propVel').value;
-  const hv = document.getElementById('hvMode').value;
-  const vPeak = document.getElementById('vPeak').value;
-  const qText = document.getElementById('kpiQ').textContent;
-  const clsText = document.getElementById('kpiClass').textContent;
-  const gradeText = document.getElementById('kpiGrade').innerText;
-
-  const lines = [
-    '============================================================',
-    'XLPE UNDERGROUND CABLE PARTIAL DISCHARGE DIAGNOSTIC REPORT',
-    '============================================================',
-    'Author Contact:    Mr. Si Huy Cuong Nguyen (nguyensihuycuong@gmail.com)',
-    `Date/Time:         ${new Date().toLocaleString()}`,
-    `Cable Class:       ${state.cableClass} XLPE`,
-    `Cable Length (L):  ${L} m`,
-    `Wave Velocity (v): ${vel} m/us`,
-    `HV Excitation:     ${hv.toUpperCase()} @ ${vPeak} kV peak`,
-    `Calibrated Scale:  ${state.calScale.toFixed(2)} pC/mV`,
-    `Peak Q_IEC:        ${qText}`,
-    `Defect Diagnosis:  ${clsText}`,
-    `IEEE 400.3 Grade:  ${gradeText}`,
-    '------------------------------------------------------------',
-    'LOCALIZED DEFECTS & INTERMEDIATE JOINTS:',
-    ...getActiveSources().map((s, i) => `  - Defect #${i+1} (${s.type}): ${s.pos} m`),
-    ...state.joints.map((j, i) => `  - Joint #${i+1}: ${j.pos} m (Gamma = ${j.gamma})`),
-    '============================================================'
-  ].join('\n');
-
-  const blob = new Blob([lines], { type: 'text/plain' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `XLPE_PD_Diagnostic_Report_${state.cableClass.replace(' ','')}.txt`;
-  a.click();
-}
-
-renderJointsUI();
-onParamChange();
-setInterval(stepSimulation, 90);
 </script>
 </body>
 </html>
