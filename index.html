@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>XLPE Cable Network &amp; Partial Discharge Localization Suite v0.4</title>
+<title>XLPE Cable Network &amp; Partial Discharge Localization Suite v0.6</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -152,8 +152,24 @@
   #topoCanvas { height: 90px; }
   #abcCanvas { height: 195px; }
   #tdrCanvas { height: 210px; cursor: ew-resize; touch-action: none; }
+  #abcCanvas, #prpdCanvas { cursor: crosshair; }
   #prpdCanvas, #tfCanvas { height: 230px; }
   #tfCanvas { cursor: pointer; }
+  .plot-tooltip {
+    position: absolute;
+    pointer-events: none;
+    display: none;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid #38bdf8;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 0.74rem;
+    color: #f1f5f9;
+    white-space: nowrap;
+    z-index: 20;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    font-variant-numeric: tabular-nums;
+  }
   .tdr-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -235,7 +251,7 @@
 
 <header>
   <div>
-    <h1>XLPE Cable Network &amp; Partial Discharge Localization Suite (v0.4)</h1>
+    <h1>XLPE Cable Network &amp; Partial Discharge Localization Suite (v0.6)</h1>
     <p>Standalone IEC 60270 + ABC Void Model + Interactive TDR Cursors + Time-Frequency + PRPD Diagnostic Simulator</p>
     <div class="author-note">Please contact Mr. Si Huy Cuong Nguyen at <a href="mailto:nguyensihuycuong@gmail.com">nguyensihuycuong@gmail.com</a> for more information.</div>
   </div>
@@ -243,6 +259,12 @@
     <button onclick="applyPreset(22)">22 kV XLPE</button>
     <button onclick="applyPreset(35)">35 kV XLPE</button>
     <button onclick="applyPreset(110)">110 kV XLPE</button>
+    <select id="playSpeed" style="width:auto;padding:5px 8px;font-size:0.78rem;" title="Simulation Playback Speed" onchange="onPlaySpeedChange()">
+      <option value="800">0.25x (Very Slow)</option>
+      <option value="450" selected>0.5x (Slow)</option>
+      <option value="220">1x (Normal)</option>
+      <option value="110">2x (Fast)</option>
+    </select>
     <button id="playBtn" onclick="togglePlay()">&#9654; Play (10 Cycles)</button>
     <button class="secondary" onclick="toggleCalibrator()" id="calBtn">Calibrator: OFF</button>
     <button class="secondary" onclick="exportReport()">Export Report</button>
@@ -281,16 +303,16 @@
       <div class="row-2">
         <div class="control-group">
           <label>Inception V_inc: <span id="vIncVal">2.2 kV</span></label>
-          <input type="range" id="vInc" min="0.5" max="5.0" step="0.1" value="2.2" oninput="onThresholdChange()">
+          <input type="range" id="vInc" min="0.1" max="15.0" step="0.1" value="2.2" oninput="onThresholdChange()">
         </div>
         <div class="control-group">
           <label>Extinction V_ext: <span id="vExtVal">0.20 kV</span></label>
-          <input type="range" id="vExt" min="0.05" max="2.5" step="0.05" value="0.20" oninput="onThresholdChange()">
+          <input type="range" id="vExt" min="0.01" max="10.0" step="0.05" value="0.20" oninput="onThresholdChange()">
         </div>
       </div>
       <div class="control-group">
-        <label>Total XLPE Cable Length (L): <span id="lenVal">1200 m</span></label>
-        <input type="range" id="cableLen" min="50" max="5000" step="10" value="1200" oninput="syncPositions(); updateAll()">
+        <label>Total XLPE Cable Length (L): <span id="lenVal">100 m</span></label>
+        <input type="range" id="cableLen" min="50" max="5000" step="10" value="100" oninput="syncPositions(); updateAll()">
       </div>
       <div class="control-group">
         <label>Wave Propagation Velocity (v): <span id="velVal">172.0 m/&mu;s</span></label>
@@ -447,6 +469,7 @@
   Please contact Mr. Si Huy Cuong Nguyen at <a href="mailto:nguyensihuycuong@gmail.com">nguyensihuycuong@gmail.com</a> for more information.
 </footer>
 
+<div id="plotTooltip" class="plot-tooltip"></div>
 <script>
   const FIXED_TDR_WINDOW_US = 66.7;
   const FIXED_PRPD_RANGE_PC = 450;
@@ -454,7 +477,7 @@
   const FIXED_TF_MAX_W_MHZ = 45;
   const FIXED_CABLE_REF_M = 5000;
   const FIXED_ABC_HV_MAX_KV = 85;
-  const FIXED_ABC_VC_MAX_KV = 6.0;
+  const FIXED_ABC_VC_MAX_KV = 16.0;
 
   let state = {
     isPlaying: false,
@@ -473,16 +496,16 @@
     tdrCursors: {
       enabled: true,
       c1Us: 0.6,
-      c2Us: 8.0,
+      c2Us: 1.76,
       dragging: null
     },
     joints: [
-      { id: 1, name: "Joint J1", pos: 400, gamma: 0.18 },
-      { id: 2, name: "Joint J2", pos: 820, gamma: -0.15 }
+      { id: 1, name: "Joint J1", pos: 35, gamma: 0.18 },
+      { id: 2, name: "Joint J2", pos: 70, gamma: -0.15 }
     ],
     defects: [
-      { id: 1, type: "Internal Void", pos: 560, qBase: 85, phaseSpread: 1.0, color: "#38bdf8" },
-      { id: 2, type: "Termination Corona", pos: 20, qBase: 140, phaseSpread: 1.0, color: "#f59e0b" }
+      { id: 1, type: "Internal Void", pos: 50, qBase: 85, phaseSpread: 1.0, color: "#38bdf8" },
+      { id: 2, type: "Termination Corona", pos: 10, qBase: 140, phaseSpread: 1.0, color: "#f59e0b" }
     ]
   };
 
@@ -532,6 +555,25 @@
     updateAll();
   }
 
+  function onPlaySpeedChange() {
+    if (!state.isPlaying) return;
+    if (animTimer) {
+      clearInterval(animTimer);
+      animTimer = null;
+    }
+    const stepMs = parseInt(document.getElementById("playSpeed").value, 10) || 450;
+    const btn = document.getElementById("playBtn");
+    animTimer = setInterval(() => {
+      state.simTick += 1;
+      state.cycleCount += 1;
+      btn.innerHTML = `&#10074;&#10074; Cycle ${state.cycleCount}/${state.maxCycles}`;
+      renderPlotsOnly();
+      if (state.cycleCount >= state.maxCycles) {
+        stopSimulation(true);
+      }
+    }, stepMs);
+  }
+
   function onTargetCyclesChange() {
     state.maxCycles = parseInt(document.getElementById("targetCycles").value, 10) || 10;
     if (state.cycleCount >= state.maxCycles) {
@@ -573,7 +615,7 @@
     btn.innerHTML = `&#10074;&#10074; Cycle ${state.cycleCount}/${state.maxCycles}`;
     btn.className = "active";
 
-    const stepMs = state.maxCycles >= 50 ? 90 : 180;
+    const stepMs = parseInt(document.getElementById("playSpeed").value, 10) || 450;
     if (!animTimer) {
       animTimer = setInterval(() => {
         state.simTick += 1;
@@ -1510,7 +1552,7 @@
     const dt = Math.abs(state.tdrCursors.c2Us - state.tdrCursors.c1Us);
     const dx = (parseFloat(v) * dt) / 2;
     const lines = [
-      "=== XLPE CABLE NETWORK & PD LOCALIZATION DIAGNOSTIC REPORT (v0.4) ===",
+      "=== XLPE CABLE NETWORK & PD LOCALIZATION DIAGNOSTIC REPORT (v0.6) ===",
       "Please contact Mr. Si Huy Cuong Nguyen at nguyensihuycuong@gmail.com for more information.",
       "Cable Voltage Class: " + state.kvClass + " kV (U0 = " + state.u0 + " kV)",
       "Test Voltage: " + vApp + " kV | Excitation Mode: " + hvMode,
@@ -1530,9 +1572,105 @@
     const blob = new Blob([lines.join("\n")], { type: "text/plain" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "XLPE_Cable_PD_Localization_Report_v0.4.txt";
+    a.download = "XLPE_Cable_PD_Localization_Report_v0.6.txt";
     a.click();
   }
+
+  // --- Interactive Plot Hover Tooltips ---
+  (function bindInteractivePlotTooltips() {
+    const tip = document.getElementById("plotTooltip");
+
+    function showTip(e, htmlContent) {
+      tip.innerHTML = htmlContent;
+      tip.style.display = "block";
+      const pad = 12;
+      const maxX = window.scrollX + window.innerWidth - tip.offsetWidth - 10;
+      const x = Math.min(maxX, e.pageX + pad);
+      const y = e.pageY - tip.offsetHeight - 10;
+      tip.style.left = x + "px";
+      tip.style.top = (y < window.scrollY + 6 ? e.pageY + 14 : y) + "px";
+    }
+
+    function hideTip() {
+      tip.style.display = "none";
+    }
+
+    // 1. ABC Cavity Waveform tooltip (Phase°, Applied HV kV, ±Vinc/±Vext)
+    const abcCv = document.getElementById("abcCanvas");
+    abcCv.addEventListener("mousemove", (e) => {
+      const rect = abcCv.getBoundingClientRect();
+      const padL = 52, padR = 52;
+      const plotW = rect.width - padL - padR;
+      const rx = e.clientX - rect.left - padL;
+      if (rx < 0 || rx > plotW) { hideTip(); return; }
+      const deg = (rx / plotW) * 720;
+      const rad = (deg * Math.PI) / 180;
+      const hvMode = document.getElementById("hvMode").value;
+      const vApp = parseFloat(document.getElementById("vApp").value);
+      let norm = Math.sin(rad);
+      if (hvMode === "vlf_cos") norm = Math.tanh(Math.sin(rad) * 5);
+      else if (hvMode === "dac") norm = deg < 140 ? deg / 140 : Math.cos(((deg - 140) * 3.5 * Math.PI) / 180) * Math.exp(-(deg - 140) / 260);
+      const hvVal = state.calibratorOn ? 0 : (vApp * Math.SQRT2 * norm);
+      showTip(e,
+        `<strong>Phase:</strong> ${deg.toFixed(0)}° (Cycle ${deg < 360 ? 1 : 2})<br>` +
+        `<span style="color:#38bdf8">Applied HV:</span> ${hvVal.toFixed(1)} kV<br>` +
+        `<span style="color:#ef4444">±V_inc:</span> ±${(state.vIncBase / state.agingFactor).toFixed(2)} kV | ` +
+        `<span style="color:#22c55e">±V_ext:</span> ±${state.vExtBase.toFixed(2)} kV`
+      );
+    });
+    abcCv.addEventListener("mouseleave", hideTip);
+
+    // 2. TDR Trace tooltip (time µs & equivalent distance m)
+    const tdrCv = document.getElementById("tdrCanvas");
+    tdrCv.addEventListener("mousemove", (e) => {
+      if (state.tdrCursors.dragging) { hideTip(); return; }
+      const rect = tdrCv.getBoundingClientRect();
+      const L = parseFloat(document.getElementById("cableLen").value);
+      const v = parseFloat(document.getElementById("vel").value);
+      const maxT = getTdrWindowUs(L, v);
+      const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+      const tUs = frac * maxT;
+      const distM = Math.max(0, ((tUs - 0.6) * v) / 2);
+      showTip(e,
+        `<strong>t:</strong> ${tUs.toFixed(2)} µs<br>` +
+        `<strong>Pos (t₀=0.6 µs):</strong> ${distM <= L ? distM.toFixed(1) + " m" : "Past end (" + distM.toFixed(0) + " m)"}<br>` +
+        `<span style="color:#94a3b8">Drag to move C1 / C2 cursor</span>`
+      );
+    });
+    tdrCv.addEventListener("mouseleave", hideTip);
+
+    // 3. PRPD tooltip (Phase° & Apparent Charge pC)
+    const prpdCv = document.getElementById("prpdCanvas");
+    prpdCv.addEventListener("mousemove", (e) => {
+      const rect = prpdCv.getBoundingClientRect();
+      const deg = ((e.clientX - rect.left) / rect.width) * 360;
+      const yFrac = (e.clientY - rect.top) / rect.height;
+      const qVal = ((0.5 - yFrac) / 0.44) * FIXED_PRPD_RANGE_PC;
+      showTip(e,
+        `<strong>Phase &phi;:</strong> ${deg.toFixed(1)}°<br>` +
+        `<strong>Charge q:</strong> ${qVal >= 0 ? "+" : ""}${qVal.toFixed(0)} pC`
+      );
+    });
+    prpdCv.addEventListener("mouseleave", hideTip);
+
+    // 4. Time-Frequency (T-W) Map tooltip (T ns, W MHz, and cluster highlight)
+    const tfCv = document.getElementById("tfCanvas");
+    tfCv.addEventListener("mousemove", (e) => {
+      const rect = tfCv.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const w = rect.width;
+      const h = rect.height;
+      const tNs = Math.max(0, Math.min(FIXED_TF_MAX_T_NS, ((x - 36) / (w - 50)) * FIXED_TF_MAX_T_NS));
+      const wMhz = Math.max(0, Math.min(FIXED_TF_MAX_W_MHZ, (((h - 28) - y) / (h - 42)) * FIXED_TF_MAX_W_MHZ));
+      const hit = tfClusters.find(c => Math.hypot(c.cx - x, c.cy - y) <= c.r + 6);
+      showTip(e,
+        `<strong>T:</strong> ${tNs.toFixed(0)} ns | <strong>W:</strong> ${wMhz.toFixed(1)} MHz` +
+        (hit ? `<br><span style="color:#38bdf8">Click to filter: ${hit.type}</span>` : "")
+      );
+    });
+    tfCv.addEventListener("mouseleave", hideTip);
+  })();
 
   syncAllCanvasDimensions();
   renderControls();
