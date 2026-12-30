@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>XLPE Cable Network &amp; Partial Discharge Localization Suite</title>
+<title>XLPE Cable Network &amp; Partial Discharge Localization Suite v0.4</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -130,6 +130,14 @@
     font-weight: 600;
     margin-bottom: 6px;
   }
+  .sub-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.74rem;
+    color: #94a3b8;
+    margin-top: 4px;
+  }
+  .sub-label span { color: #e2e8f0; font-weight: 600; }
   .canvas-wrap {
     position: relative;
     width: 100%;
@@ -143,9 +151,26 @@
   }
   #topoCanvas { height: 90px; }
   #abcCanvas { height: 195px; }
-  #tdrCanvas { height: 210px; }
+  #tdrCanvas { height: 210px; cursor: ew-resize; touch-action: none; }
   #prpdCanvas, #tfCanvas { height: 230px; }
   #tfCanvas { cursor: pointer; }
+  .tdr-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .tdr-readout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .tdr-readout strong { color: var(--text); }
   .charts-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -210,8 +235,8 @@
 
 <header>
   <div>
-    <h1>XLPE Cable Network &amp; Partial Discharge Localization Suite</h1>
-    <p>Standalone IEC 60270 + ABC Void Model + TDR + Time-Frequency + PRPD Diagnostic Simulator</p>
+    <h1>XLPE Cable Network &amp; Partial Discharge Localization Suite (v0.4)</h1>
+    <p>Standalone IEC 60270 + ABC Void Model + Interactive TDR Cursors + Time-Frequency + PRPD Diagnostic Simulator</p>
     <div class="author-note">Please contact Mr. Si Huy Cuong Nguyen at <a href="mailto:nguyensihuycuong@gmail.com">nguyensihuycuong@gmail.com</a> for more information.</div>
   </div>
   <div class="presets">
@@ -357,9 +382,26 @@
     </div>
 
     <div class="card">
-      <h2>Cable Topology &amp; TDR Reflectometry Trace (Direct + Joint + Far-End Reflections)</h2>
+      <h2>Cable Topology &amp; TDR Reflectometry Trace (Drag C1/C2 Cursors to Measure)</h2>
       <div class="canvas-wrap" style="margin-bottom:10px;">
         <canvas id="topoCanvas" width="900" height="90"></canvas>
+      </div>
+      <div class="tdr-toolbar">
+        <div class="tdr-readout" id="tdrCursorReadout">
+          <span style="color:#f59e0b">C1: <strong>-- &mu;s</strong></span>
+          <span style="color:#a855f7">C2: <strong>-- &mu;s</strong></span>
+          <span>&Delta;t: <strong>-- &mu;s</strong></span>
+          <span>&Delta;x (v&middot;&Delta;t/2): <strong>-- m</strong></span>
+          <span>L &minus; &Delta;x: <strong>-- m</strong></span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <select id="tdrScaleMode" onchange="onTdrScaleModeChange()" style="width:auto;padding:3px 6px;font-size:0.74rem;">
+            <option value="auto" selected>Scale: Auto-fit L</option>
+            <option value="fixed">Scale: Fixed 66.7 &mu;s</option>
+          </select>
+          <button class="active" style="padding:3px 8px;font-size:0.74rem;" id="cursorToggleBtn" onclick="toggleTdrCursors()">Cursors: ON</button>
+          <button class="secondary" style="padding:3px 8px;font-size:0.74rem;" onclick="resetTdrCursors()">Reset</button>
+        </div>
       </div>
       <div class="canvas-wrap">
         <canvas id="tdrCanvas" width="900" height="210"></canvas>
@@ -406,14 +448,13 @@
 </footer>
 
 <script>
-  // Strictly locked physical full-scale constants (never rescaled dynamically)
-  const FIXED_TDR_WINDOW_US = 66.7;  // 0 .. 66.7 us
-  const FIXED_PRPD_RANGE_PC = 450;   // -450 .. +450 pC
-  const FIXED_TF_MAX_T_NS = 200;     // 0 .. 200 ns
-  const FIXED_TF_MAX_W_MHZ = 45;     // 0 .. 45 MHz
-  const FIXED_CABLE_REF_M = 5000;    // 5000 m reference span
-  const FIXED_ABC_HV_MAX_KV = 85;    // Fixed +/- 85 kV scale (covers 60 kV RMS = 84.85 kV peak)
-  const FIXED_ABC_VC_MAX_KV = 6.0;   // Fixed +/- 6.0 kV cavity voltage scale
+  const FIXED_TDR_WINDOW_US = 66.7;
+  const FIXED_PRPD_RANGE_PC = 450;
+  const FIXED_TF_MAX_T_NS = 200;
+  const FIXED_TF_MAX_W_MHZ = 45;
+  const FIXED_CABLE_REF_M = 5000;
+  const FIXED_ABC_HV_MAX_KV = 85;
+  const FIXED_ABC_VC_MAX_KV = 6.0;
 
   let state = {
     isPlaying: false,
@@ -428,13 +469,20 @@
     calibratorOn: false,
     agingFactor: 1.0,
     selectedCluster: null,
+    tdrScaleMode: "auto",
+    tdrCursors: {
+      enabled: true,
+      c1Us: 0.6,
+      c2Us: 8.0,
+      dragging: null
+    },
     joints: [
       { id: 1, name: "Joint J1", pos: 400, gamma: 0.18 },
       { id: 2, name: "Joint J2", pos: 820, gamma: -0.15 }
     ],
     defects: [
-      { id: 1, type: "Internal Void", pos: 560, qBase: 85, color: "#38bdf8" },
-      { id: 2, type: "Termination Corona", pos: 20, qBase: 140, color: "#f59e0b" }
+      { id: 1, type: "Internal Void", pos: 560, qBase: 85, phaseSpread: 1.0, color: "#38bdf8" },
+      { id: 2, type: "Termination Corona", pos: 20, qBase: 140, phaseSpread: 1.0, color: "#f59e0b" }
     ]
   };
 
@@ -596,6 +644,7 @@
       type: types[idx],
       pos: Math.round(L * 0.35),
       qBase: 110,
+      phaseSpread: 1.0,
       color: colors[idx]
     });
     renderControls();
@@ -658,9 +707,21 @@
           <input type="number" min="0" max="${L}" value="${d.pos}"
             onchange="state.defects[${i}].pos=Math.min(${L}, Math.max(0, parseFloat(this.value)||0)); renderControls(); updateAll()">
         </div>
-        <label style="font-size:0.75rem;color:#94a3b8">Meter Mark: ${d.pos} m | Base Severity: ${d.qBase} pC</label>
+        <div class="sub-label">Meter Mark <span>${d.pos} m</span></div>
         <input type="range" min="0" max="${L}" value="${d.pos}"
-          oninput="state.defects[${i}].pos=parseFloat(this.value); renderControls(); updateAll()">
+          oninput="state.defects[${i}].pos=parseFloat(this.value); this.previousElementSibling.querySelector('span').textContent=this.value+' m'; updateAll()">
+        <div class="row-2">
+          <div>
+            <div class="sub-label">Severity qBase <span>${d.qBase} pC</span></div>
+            <input type="range" min="10" max="400" step="5" value="${d.qBase}"
+              oninput="state.defects[${i}].qBase=parseFloat(this.value); this.previousElementSibling.querySelector('span').textContent=this.value+' pC'; updateAll()">
+          </div>
+          <div>
+            <div class="sub-label">Phase Spread <span>${d.phaseSpread.toFixed(2)}x</span></div>
+            <input type="range" min="0.2" max="2.0" step="0.05" value="${d.phaseSpread}"
+              oninput="state.defects[${i}].phaseSpread=parseFloat(this.value); this.previousElementSibling.querySelector('span').textContent=parseFloat(this.value).toFixed(2)+'x'; updateAll()">
+          </div>
+        </div>
       </div>
     `).join("");
   }
@@ -704,7 +765,6 @@
     const vPeak = vAppRms * Math.SQRT2;
     const steps = 720;
 
-    // Draw +/- Vinc and +/- Vext threshold lines on cavity axis
     const yIncPos = midY - (vInc / FIXED_ABC_VC_MAX_KV) * (plotH / 2);
     const yIncNeg = midY + (vInc / FIXED_ABC_VC_MAX_KV) * (plotH / 2);
     const yExtPos = midY - (vExt / FIXED_ABC_VC_MAX_KV) * (plotH / 2);
@@ -802,51 +862,111 @@
     ctx.fillText("720° (Cycle 2)", padL + plotW - 62, h - 6);
   }
 
-  function drawTopology(L) {
+  function getTdrX(timeUs, maxTimeUs, w) {
+    return (timeUs / maxTimeUs) * w;
+  }
+
+  function drawTopology(L, v) {
     const { ctx, w, h } = getCanvasContext("topoCanvas");
     ctx.clearRect(0, 0, w, h);
-    const pad = 36;
-    const usableW = w - pad * 2;
-    const y = 44;
+    const maxTimeUs = getTdrWindowUs(L, v);
+    const t0 = 0.6;
+    const xStart = getTdrX(t0, maxTimeUs, w);
+    const xEnd = getTdrX(t0 + (2 * L) / v, maxTimeUs, w);
+    const y = 46;
 
+    // Subtle vertical alignment ticks matching TDR grid
+    ctx.strokeStyle = "rgba(51, 65, 85, 0.35)";
+    ctx.lineWidth = 1;
+    for (let tTick = 1; tTick <= 3; tTick++) {
+      const tx = (tTick / 4) * w;
+      ctx.beginPath(); ctx.moveTo(tx, 0); ctx.lineTo(tx, h); ctx.stroke();
+    }
+
+    // Cable body aligned from Near End (t=0.6 µs) to Far End (t=0.6 + 2L/v)
     ctx.strokeStyle = "#475569";
     ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.moveTo(pad, y);
-    ctx.lineTo(w - pad, y);
+    ctx.moveTo(xStart, y);
+    ctx.lineTo(xEnd, y);
     ctx.stroke();
 
+    // Near end termination
     ctx.fillStyle = "#38bdf8";
-    ctx.fillRect(pad - 6, y - 12, 12, 24);
+    ctx.fillRect(xStart - 5, y - 12, 10, 24);
     ctx.fillStyle = "#94a3b8";
-    ctx.font = "11px sans-serif";
-    ctx.fillText("Near End (0 m)", pad - 14, y - 18);
-    ctx.fillText("Far End (" + L + " m)", w - pad - 55, y - 18);
+    ctx.font = "10px sans-serif";
+    ctx.fillText("Near (0m)", Math.max(2, xStart - 4), y - 18);
 
+    // Far end termination
+    if (xEnd <= w - 4) {
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(xEnd - 3, y - 12, 6, 24);
+      ctx.fillText("End (" + L + "m)", Math.max(xStart + 40, Math.min(w - 64, xEnd - 36)), y - 18);
+    }
+
+    // Intermediate joints aligned to round-trip reflection time t = t0 + 2*pos/v
     state.joints.forEach(j => {
-      const x = pad + (j.pos / L) * usableW;
-      ctx.fillStyle = "#22c55e";
-      ctx.fillRect(x - 5, y - 9, 10, 18);
-      ctx.fillStyle = "#86efac";
-      ctx.fillText(j.name + " (" + j.pos + "m)", x - 24, y + 24);
+      const tj = t0 + (2 * j.pos) / v;
+      const x = getTdrX(tj, maxTimeUs, w);
+      if (x >= 0 && x <= w) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.35)";
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(x, y + 9); ctx.lineTo(x, h); ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = "#22c55e";
+        ctx.fillRect(x - 4, y - 9, 8, 18);
+        ctx.fillStyle = "#86efac";
+        ctx.font = "10px sans-serif";
+        ctx.fillText(j.name + " (" + j.pos + "m)", Math.min(w - 72, Math.max(2, x - 22)), y + 24);
+      }
     });
 
+    // PD defects aligned to their physical position on the TDR round-trip scale
     state.defects.forEach(d => {
-      const x = pad + (d.pos / L) * usableW;
-      ctx.fillStyle = d.color;
-      ctx.beginPath();
-      ctx.arc(x, y, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillText(d.pos + "m", x - 12, y - 13);
+      const td = t0 + (2 * d.pos) / v;
+      const x = getTdrX(td, maxTimeUs, w);
+      if (x >= 0 && x <= w) {
+        ctx.save();
+        ctx.strokeStyle = d.color;
+        ctx.globalAlpha = 0.35;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(x, y + 6); ctx.lineTo(x, h); ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = d.color;
+        ctx.beginPath();
+        ctx.arc(x, y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = "10px sans-serif";
+        ctx.fillText(d.pos + "m", Math.min(w - 38, Math.max(2, x - 10)), y - 12);
+      }
     });
+
+    // Mirror active C1/C2 TDR cursors vertically onto topology
+    if (state.tdrCursors.enabled) {
+      const x1 = getTdrX(state.tdrCursors.c1Us, maxTimeUs, w);
+      const x2 = getTdrX(state.tdrCursors.c2Us, maxTimeUs, w);
+      ctx.save();
+      ctx.setLineDash([5, 3]);
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = "#f59e0b";
+      ctx.beginPath(); ctx.moveTo(x1, 0); ctx.lineTo(x1, h); ctx.stroke();
+      ctx.strokeStyle = "#a855f7";
+      ctx.beginPath(); ctx.moveTo(x2, 0); ctx.lineTo(x2, h); ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function drawTDR(L, v, noiseLvl, denoiseOn) {
     const { ctx, w, h } = getCanvasContext("tdrCanvas");
     ctx.clearRect(0, 0, w, h);
 
-    const maxTimeUs = FIXED_TDR_WINDOW_US;
+    const maxTimeUs = getTdrWindowUs(L, v);
     const samples = 800;
+    const widthScale = Math.max(0.25, Math.min(1.0, maxTimeUs / FIXED_TDR_WINDOW_US));
     const trace = new Float32Array(samples);
     const alpha = 0.00055;
     const deltaVScale = Math.max(0.25, (state.vIncBase - state.vExtBase) / 2.0);
@@ -864,12 +984,12 @@
     if (state.calibratorOn) {
       const qCal = parseFloat(document.getElementById("calCharge").value);
       const calAmp = (qCal / 100) * 0.85;
-      addPulse(0.6, calAmp, 0.18);
+      addPulse(0.6, calAmp, 0.18 * widthScale);
       const tFar = 0.6 + (2 * L) / v;
-      addPulse(tFar, calAmp * Math.exp(-2 * alpha * L), 0.24);
+      addPulse(tFar, calAmp * Math.exp(-2 * alpha * L), 0.24 * widthScale);
       state.joints.forEach(j => {
         const tj = 0.6 + (2 * j.pos) / v;
-        addPulse(tj, calAmp * j.gamma * Math.exp(-2 * alpha * j.pos), 0.20);
+        addPulse(tj, calAmp * j.gamma * Math.exp(-2 * alpha * j.pos), 0.20 * widthScale);
       });
     } else {
       const activeDefects = state.selectedCluster
@@ -881,16 +1001,16 @@
         const attDirect = Math.exp(-alpha * d.pos);
         const attRefl = Math.exp(-alpha * (2 * L - d.pos));
         const amp0 = (d.qBase / 150) * deltaVScale * attDirect;
-        addPulse(t0, amp0, 0.16);
+        addPulse(t0, amp0, 0.16 * widthScale);
 
         const dtRefl = (2 * (L - d.pos)) / v;
-        addPulse(t0 + dtRefl, (d.qBase / 150) * deltaVScale * attRefl * 0.88, 0.22);
+        addPulse(t0 + dtRefl, (d.qBase / 150) * deltaVScale * attRefl * 0.88, 0.22 * widthScale);
 
         state.joints.forEach(j => {
           const dist = Math.abs(j.pos - d.pos) + j.pos;
           const tJoint = t0 + (dist - d.pos) / v;
           if (tJoint > t0 + 0.15) {
-            addPulse(tJoint, amp0 * j.gamma * 0.75, 0.19);
+            addPulse(tJoint, amp0 * j.gamma * 0.75, 0.19 * widthScale);
           }
         });
       });
@@ -899,7 +1019,9 @@
     const effNoise = denoiseOn ? noiseLvl * 0.0015 : noiseLvl * 0.008;
     const phaseShift = state.simTick * 1.37;
     for (let i = 0; i < samples; i++) {
-      trace[i] += (Math.sin(i * 12.9898 + phaseShift) * 43758.5453 % 1 - 0.5) * effNoise * 2;
+      const raw = Math.sin(i * 12.9898 + phaseShift) * 43758.5453;
+      const frac = raw - Math.floor(raw);
+      trace[i] += (frac - 0.5) * effNoise * 2;
     }
 
     ctx.strokeStyle = "#1e293b";
@@ -909,13 +1031,39 @@
       ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
     }
 
-    const tFarEnd = 0.6 + (2 * L) / v;
+    const t0Guide = 0.6;
+    state.joints.forEach(j => {
+      const tj = t0Guide + (2 * j.pos) / v;
+      if (tj <= maxTimeUs) {
+        const xj = getTdrX(tj, maxTimeUs, w);
+        ctx.save();
+        ctx.strokeStyle = "rgba(34, 197, 94, 0.25)";
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(xj, 0); ctx.lineTo(xj, h - 22); ctx.stroke();
+        ctx.restore();
+      }
+    });
+
+    state.defects.forEach(d => {
+      const td = t0Guide + (2 * d.pos) / v;
+      if (td <= maxTimeUs) {
+        const xd = getTdrX(td, maxTimeUs, w);
+        ctx.save();
+        ctx.strokeStyle = d.color;
+        ctx.globalAlpha = 0.25;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(xd, 0); ctx.lineTo(xd, h - 22); ctx.stroke();
+        ctx.restore();
+      }
+    });
+
+    const tFarEnd = t0Guide + (2 * L) / v;
     if (tFarEnd <= maxTimeUs) {
-      const xFar = (tFarEnd / maxTimeUs) * w;
+      const xFar = getTdrX(tFarEnd, maxTimeUs, w);
       ctx.save();
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.4)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
       ctx.setLineDash([4, 3]);
-      ctx.beginPath(); ctx.moveTo(xFar, 12); ctx.lineTo(xFar, h - 18); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xFar, 0); ctx.lineTo(xFar, h - 22); ctx.stroke();
       ctx.fillStyle = "#94a3b8";
       ctx.font = "10px sans-serif";
       ctx.fillText(`End (${L}m)`, Math.min(w - 58, xFar + 4), 16);
@@ -938,9 +1086,70 @@
     ctx.stroke();
 
     ctx.fillStyle = "#94a3b8";
-    ctx.font = "11px sans-serif";
-    ctx.fillText("0 µs", 6, h - 8);
-    ctx.fillText(maxTimeUs.toFixed(1) + " µs (Fixed TDR Scale)", w - 165, h - 8);
+    ctx.font = "10px sans-serif";
+    for (let tTick = 0; tTick <= 4; tTick++) {
+      const tx = (tTick / 4) * w;
+      const tVal = (tTick / 4) * maxTimeUs;
+      if (tTick > 0 && tTick < 4) {
+        ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+        ctx.beginPath(); ctx.moveTo(tx, 0); ctx.lineTo(tx, h - 22); ctx.stroke();
+      }
+      const label = tVal.toFixed(maxTimeUs < 10 ? 1 : 0) + " µs";
+      const xOff = tTick === 0 ? 4 : (tTick === 4 ? -42 : -14);
+      ctx.fillText(label, tx + xOff, h - 8);
+    }
+    const modeLabel = state.tdrScaleMode === "auto" ? `Auto-fit (${maxTimeUs.toFixed(1)} µs)` : `Fixed (${maxTimeUs.toFixed(1)} µs)`;
+    ctx.fillStyle = "#64748b";
+    ctx.fillText(modeLabel, w - 115, 14);
+
+    // --- Interactive C1 / C2 Cursors ---
+    if (state.tdrCursors.enabled) {
+      const c1 = state.tdrCursors.c1Us;
+      const c2 = state.tdrCursors.c2Us;
+      const x1 = (c1 / maxTimeUs) * w;
+      const x2 = (c2 / maxTimeUs) * w;
+
+      ctx.fillStyle = "rgba(168, 85, 247, 0.08)";
+      ctx.fillRect(Math.min(x1, x2), 0, Math.abs(x2 - x1), h - 22);
+
+      function drawCursorLine(x, color, label, timeUs) {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([5, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, h - 22);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = color;
+        const pillW = 54, pillH = 17;
+        const pillX = Math.min(w - pillW - 2, Math.max(2, x - pillW / 2));
+        ctx.fillRect(pillX, 4, pillW, pillH);
+        ctx.fillStyle = "#090d16";
+        ctx.font = "bold 10px sans-serif";
+        ctx.fillText(`${label} ${timeUs.toFixed(1)}`, pillX + 5, 16);
+        ctx.restore();
+      }
+
+      drawCursorLine(x1, "#f59e0b", "C1", c1);
+      drawCursorLine(x2, "#a855f7", "C2", c2);
+
+      const dt = Math.abs(c2 - c1);
+      const dx = (v * dt) / 2;
+      const fromFar = L - dx;
+      const el = document.getElementById("tdrCursorReadout");
+      if (el) {
+        el.innerHTML = `
+          <span style="color:#f59e0b">C1: <strong>${c1.toFixed(2)} µs</strong></span>
+          <span style="color:#a855f7">C2: <strong>${c2.toFixed(2)} µs</strong></span>
+          <span>&Delta;t: <strong>${dt.toFixed(2)} µs</strong></span>
+          <span>&Delta;x (v&middot;&Delta;t/2): <strong>${dx.toFixed(1)} m</strong></span>
+          <span>L &minus; &Delta;x: <strong>${fromFar >= 0 ? fromFar.toFixed(1) + " m" : "Out of range"}</strong></span>
+        `;
+      }
+    }
   }
 
   function drawPRPD(vApp, hvMode, noiseLvl, denoiseOn) {
@@ -974,7 +1183,6 @@
       ? state.defects.filter(d => d.id === state.selectedCluster)
       : state.defects;
 
-    // Physical coupling between Vinc, Vext, and PD inception / apparent charge
     const vIncEff = state.vIncBase / state.agingFactor;
     const deltaVFactor = Math.max(0.15, (state.vIncBase - state.vExtBase) / 2.0);
     const vInceptionApplied = (vIncEff / (state.cbRatio * 1.15)) / Math.SQRT2;
@@ -984,6 +1192,7 @@
     if (inceptionRatio >= 1.0) {
       activeDefects.forEach((d, dIdx) => {
         const perCycle = Math.min(24, Math.round(7 * inceptionRatio * (2.0 / Math.max(0.5, deltaVFactor * 2.0))));
+        const spread = d.phaseSpread || 1.0;
         ctx.fillStyle = d.color;
         for (let c = 0; c < cyclesToDraw; c++) {
           for (let i = 0; i < perCycle; i++) {
@@ -995,16 +1204,23 @@
             let pol = 1;
             if (d.type === "Internal Void" || d.type === "Joint Interfacial PD") {
               const half = i % 2 === 0;
-              deg = half ? (15 + r1 * 70) : (195 + r1 * 70);
+              const width = 70 * spread;
+              deg = half ? (50 + (r1 - 0.5) * width) : (230 + (r1 - 0.5) * width);
               pol = half ? 1 : -1;
-              if (hvMode === "vlf_cos") deg = half ? (r1 * 22) : (180 + r1 * 22);
+              if (hvMode === "vlf_cos") {
+                const cosW = 22 * spread;
+                deg = half ? (11 + (r1 - 0.5) * cosW) : (191 + (r1 - 0.5) * cosW);
+              }
             } else if (d.type === "Termination Corona") {
-              deg = 250 + r1 * 40;
+              const width = 40 * spread;
+              deg = 270 + (r1 - 0.5) * width;
               pol = -1;
             } else {
-              deg = (i % 2 === 0 ? 10 : 190) + r1 * 140;
+              const width = 140 * spread;
+              deg = (i % 2 === 0 ? 80 : 260) + (r1 - 0.5) * width;
               pol = i % 2 === 0 ? 1 : -1;
             }
+            deg = ((deg % 360) + 360) % 360;
 
             const q = d.qBase * deltaVFactor * state.agingFactor * (0.55 + r2 * 0.85) * Math.min(1.6, 0.75 + inceptionRatio * 0.25);
             if (q > maxQ) maxQ = q;
@@ -1091,6 +1307,92 @@
     updateAll();
   });
 
+  function toggleTdrCursors() {
+    state.tdrCursors.enabled = !state.tdrCursors.enabled;
+    const btn = document.getElementById("cursorToggleBtn");
+    btn.textContent = state.tdrCursors.enabled ? "Cursors: ON" : "Cursors: OFF";
+    btn.className = state.tdrCursors.enabled ? "active" : "secondary";
+    if (!state.tdrCursors.enabled) {
+      document.getElementById("tdrCursorReadout").innerHTML = `<span style="color:#64748b">Cursors hidden</span>`;
+    }
+    renderPlotsOnly();
+  }
+
+  function getTdrWindowUs(L, v) {
+    if (state.tdrScaleMode === "fixed") {
+      return FIXED_TDR_WINDOW_US;
+    }
+    const tFarEnd = 0.6 + (2 * L) / v;
+    const raw = Math.max(4, tFarEnd * 1.18);
+    // Snap to clean round oscilloscope time windows
+    if (raw <= 5) return Math.ceil(raw);
+    if (raw <= 20) return Math.ceil(raw / 2) * 2;
+    return Math.ceil(raw / 5) * 5;
+  }
+
+  function onTdrScaleModeChange() {
+    state.tdrScaleMode = document.getElementById("tdrScaleMode").value;
+    const L = parseFloat(document.getElementById("cableLen").value);
+    const v = parseFloat(document.getElementById("vel").value);
+    const win = getTdrWindowUs(L, v);
+    state.tdrCursors.c1Us = Math.min(win, state.tdrCursors.c1Us);
+    state.tdrCursors.c2Us = Math.min(win, state.tdrCursors.c2Us);
+    renderPlotsOnly();
+  }
+
+  function resetTdrCursors() {
+    const L = parseFloat(document.getElementById("cableLen").value);
+    const v = parseFloat(document.getElementById("vel").value);
+    const win = getTdrWindowUs(L, v);
+    state.tdrCursors.c1Us = 0.6;
+    state.tdrCursors.c2Us = Math.min(win, 0.6 + (2 * L) / v);
+    state.tdrCursors.enabled = true;
+    const btn = document.getElementById("cursorToggleBtn");
+    btn.textContent = "Cursors: ON";
+    btn.className = "active";
+    renderPlotsOnly();
+  }
+
+  (function bindTdrCursorEvents() {
+    const cv = document.getElementById("tdrCanvas");
+
+    function pointerToTimeUs(clientX) {
+      const rect = cv.getBoundingClientRect();
+      const L = parseFloat(document.getElementById("cableLen").value);
+      const v = parseFloat(document.getElementById("vel").value);
+      const frac = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+      return frac * getTdrWindowUs(L, v);
+    }
+
+    function onDown(clientX) {
+      if (!state.tdrCursors.enabled) return;
+      const t = pointerToTimeUs(clientX);
+      const d1 = Math.abs(t - state.tdrCursors.c1Us);
+      const d2 = Math.abs(t - state.tdrCursors.c2Us);
+      state.tdrCursors.dragging = d1 <= d2 ? "c1Us" : "c2Us";
+      state.tdrCursors[state.tdrCursors.dragging] = t;
+      renderPlotsOnly();
+    }
+
+    function onMove(clientX) {
+      if (!state.tdrCursors.dragging) return;
+      state.tdrCursors[state.tdrCursors.dragging] = pointerToTimeUs(clientX);
+      renderPlotsOnly();
+    }
+
+    function onUp() {
+      state.tdrCursors.dragging = null;
+    }
+
+    cv.addEventListener("pointerdown", (e) => {
+      cv.setPointerCapture(e.pointerId);
+      onDown(e.clientX);
+    });
+    cv.addEventListener("pointermove", (e) => onMove(e.clientX));
+    cv.addEventListener("pointerup", onUp);
+    cv.addEventListener("pointercancel", onUp);
+  })();
+
   function updateTable(L, v) {
     const tbody = document.getElementById("locTableBody");
     const deltaVFactor = Math.max(0.15, (state.vIncBase - state.vExtBase) / 2.0);
@@ -1153,7 +1455,7 @@
     }
 
     drawABCCavityWaveform(vApp, hvMode);
-    drawTopology(L);
+    drawTopology(L, v);
     drawTDR(L, v, noiseLvl, denoiseOn);
     const maxQ = drawPRPD(vApp, hvMode, noiseLvl, denoiseOn);
     drawTFMap(L);
@@ -1205,13 +1507,16 @@
     const vApp = document.getElementById("vApp").value;
     const hvMode = document.getElementById("hvMode").value;
     const deltaVFactor = Math.max(0.15, (state.vIncBase - state.vExtBase) / 2.0);
+    const dt = Math.abs(state.tdrCursors.c2Us - state.tdrCursors.c1Us);
+    const dx = (parseFloat(v) * dt) / 2;
     const lines = [
-      "=== XLPE CABLE NETWORK & PD LOCALIZATION DIAGNOSTIC REPORT ===",
+      "=== XLPE CABLE NETWORK & PD LOCALIZATION DIAGNOSTIC REPORT (v0.4) ===",
       "Please contact Mr. Si Huy Cuong Nguyen at nguyensihuycuong@gmail.com for more information.",
       "Cable Voltage Class: " + state.kvClass + " kV (U0 = " + state.u0 + " kV)",
       "Test Voltage: " + vApp + " kV | Excitation Mode: " + hvMode,
       "Cavity Inception Voltage (Vinc): " + state.vIncBase.toFixed(1) + " kV | Extinction Voltage (Vext): " + state.vExtBase.toFixed(2) + " kV",
       "Cable Length: " + L + " m | Propagation Velocity: " + v + " m/us",
+      "TDR Cursors: C1 = " + state.tdrCursors.c1Us.toFixed(2) + " us | C2 = " + state.tdrCursors.c2Us.toFixed(2) + " us | dt = " + dt.toFixed(2) + " us | dx = " + dx.toFixed(1) + " m",
       "Simulated Cycles: " + state.cycleCount + " / " + state.maxCycles,
       "Max Apparent Charge (Q_IEC): " + document.getElementById("mCharge").textContent,
       "IEEE 400.3 Condition Grade: " + document.getElementById("mGrade").textContent,
@@ -1220,12 +1525,12 @@
       ...state.joints.map(j => `${j.name}: ${j.pos} m (Gamma = ${j.gamma.toFixed(2)})`),
       "",
       "--- LOCALIZED PD DEFECTS ---",
-      ...state.defects.map(d => `${d.type}: ${d.pos} m (~${Math.round(d.qBase * deltaVFactor * state.agingFactor)} pC)`)
+      ...state.defects.map(d => `${d.type}: ${d.pos} m (~${Math.round(d.qBase * deltaVFactor * state.agingFactor)} pC, base=${d.qBase} pC, phaseSpread=${d.phaseSpread.toFixed(2)}x)`)
     ];
     const blob = new Blob([lines.join("\n")], { type: "text/plain" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "XLPE_Cable_PD_Localization_Report.txt";
+    a.download = "XLPE_Cable_PD_Localization_Report_v0.4.txt";
     a.click();
   }
 
